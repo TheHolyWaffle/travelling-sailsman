@@ -1,0 +1,222 @@
+package com.travellingsailsman;
+
+import java.awt.Color;
+import lombok.RequiredArgsConstructor;
+import net.runelite.client.config.Alpha;
+import net.runelite.client.config.Config;
+import net.runelite.client.config.ConfigGroup;
+import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Range;
+
+@ConfigGroup(TravellingSailsmanConfig.GROUP)
+public interface TravellingSailsmanConfig extends Config
+{
+	String GROUP = "travellingsailsman";
+	String EXCLUDED_REGIONS = "excludedRegions";
+	String EXCLUDED_TYPES = "excludedTypes";
+	String SKIPPED = "skipped";
+
+	@RequiredArgsConstructor
+	enum Gear
+	{
+		AUTO("Detect"), YES("Have it"), NO("Don't have it");
+
+		private final String label;
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
+
+	@RequiredArgsConstructor
+	enum Boat
+	{
+		AUTO("Detect"), RAFT("Raft"), SKIFF("Skiff"), SLOOP("Sloop");
+
+		private final String label;
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
+
+	@ConfigSection(name = "Planning", description = "What the route may include", position = 0)
+	String planning = "planning";
+
+	@ConfigItem(keyName = "teleportDrinks", name = "Teleport drinks", section = planning, position = 0,
+		description = "Nine crate drinks teleport you and send your boat to a port.<br>Shortcuts: sample them where the free trip helps.<br>Save for the end: nothing interrupts your trip until everything else is done.")
+	default DrinkPolicy teleportDrinks()
+	{
+		return DrinkPolicy.SHORTCUT;
+	}
+
+	@ConfigItem(keyName = "harmfulDrinks", name = "Include harmful drinks", section = planning, position = 1,
+		description = "Drinks that hurt you, drain you, or spawn a monster")
+	default boolean harmfulDrinks()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "carryStations", name = "Chart with weather station", section = planning, position = 2,
+		description = "Visit other charts between collecting and returning a weather station.<br>Turn off to finish each weather chart in one go.")
+	default boolean carryStations()
+	{
+		return true;
+	}
+
+	@Range(max = 20)
+	@ConfigItem(keyName = "boost", name = "Sailing boost", section = planning, position = 3,
+		description = "Include charts up to this many levels above yours")
+	default int boost()
+	{
+		return 0;
+	}
+
+	@ConfigItem(keyName = "autoReplan", name = "Re-plan automatically", section = planning, position = 4,
+		description = "Improve the route when you chart something out of order or end up somewhere else")
+	default boolean autoReplan()
+	{
+		return true;
+	}
+
+	@ConfigSection(name = "Boat", description = "What your boat can handle", position = 1, closedByDefault = true)
+	String boatSection = "boat";
+
+	@ConfigItem(keyName = "boat", name = "Boat size", section = boatSection, position = 0, description = "Some charts can't be reached with a bigger boat")
+	default Boat boat()
+	{
+		return Boat.AUTO;
+	}
+
+	@ConfigItem(keyName = "ice", name = "Eternal brazier", section = boatSection, position = 1, description = "Needed for icy seas")
+	default Gear ice()
+	{
+		return Gear.AUTO;
+	}
+
+	@ConfigItem(keyName = "crystal", name = "Adamant keel or better", section = boatSection, position = 2, description = "Needed for crystal-flecked waters")
+	default Gear crystal()
+	{
+		return Gear.AUTO;
+	}
+
+	@ConfigItem(keyName = "fetid", name = "Inoculation station", section = boatSection, position = 3, description = "Needed for fetid waters")
+	default Gear fetid()
+	{
+		return Gear.AUTO;
+	}
+
+	@ConfigItem(keyName = "kelp", name = "Adamant helm or better", section = boatSection, position = 4, description = "Needed for tangled kelp")
+	default Gear kelp()
+	{
+		return Gear.AUTO;
+	}
+
+	@ConfigItem(keyName = "storm", name = "Oak mast or better", section = boatSection, position = 5, description = "Needed for stormy seas")
+	default Gear storm()
+	{
+		return Gear.AUTO;
+	}
+
+	@ConfigSection(name = "World map", description = "How the route is drawn on the world map", position = 2)
+	String mapSection = "map";
+
+	@ConfigItem(keyName = "showMap", name = "Show route", section = mapSection, position = 0, description = "Draw the route on the world map")
+	default boolean showMap()
+	{
+		return true;
+	}
+
+	@Range(min = 1, max = 450)
+	@ConfigItem(keyName = "mapStops", name = "Stops to show", section = mapSection, position = 1, description = "How far ahead to draw the route")
+	default int mapStops()
+	{
+		return 450;
+	}
+
+	@Alpha
+	@ConfigItem(keyName = "nextColor", name = "Next stop colour", section = mapSection, position = 2, description = "The line to your next stop, and the highlight on it")
+	default Color nextColor()
+	{
+		return new Color(0xFFFFD21F, true);
+	}
+
+	@Alpha
+	@ConfigItem(keyName = "routeColor", name = "Rest of route colour", section = mapSection, position = 3, description = "The line past all the stops after that")
+	default Color routeColor()
+	{
+		return new Color(0xFFE8FBFF, true);
+	}
+
+	@ConfigSection(name = "While sailing", description = "Guidance in the game view", position = 3)
+	String sceneSection = "scene";
+
+	@ConfigItem(keyName = "highlight", name = "Highlight charts", section = sceneSection, position = 0, description = "Outline the objects and NPCs on your route, and the dialogue choice that starts a chart")
+	default boolean highlight()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "highlightItems", name = "Highlight items", section = sceneSection, position = 0,
+		description = "Highlight what to click in your inventory when you reach a chart:<br>spyglass, duck, weather station, bottle or diving gear")
+	default boolean highlightItems()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "showAnswers", name = "Show riddle answers", section = sceneSection, position = 0,
+		description = "Tell you the answer to each mermaid's riddle. Turn off to work them out yourself.")
+	default boolean showAnswers()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "infoBox", name = "Progress box", section = sceneSection, position = 1, description = "Show your current goal and how much of the plan is done")
+	default boolean infoBox()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "hintArrow", name = "Hint arrow", section = sceneSection, position = 2, description = "Point the game's yellow arrow at the next stop, or at your boat while ashore")
+	default boolean hintArrow()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "chartPlotter", name = "Steer with Chart Plotter", section = sceneSection, position = 3,
+		description = "Send each next stop to the Chart Plotter plugin, if you have it.<br>This replaces a trip you set there yourself.")
+	default boolean chartPlotter()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "shortestPath", name = "Walk with Shortest Path", section = sceneSection, position = 4,
+		description = "When you are ashore, let the Shortest Path plugin show the way to your boat, if you have it.<br>This replaces a path you set there yourself.")
+	default boolean shortestPath()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = EXCLUDED_REGIONS, name = "", description = "", hidden = true)
+	default String excludedRegions()
+	{
+		return "";
+	}
+
+	@ConfigItem(keyName = EXCLUDED_TYPES, name = "", description = "", hidden = true)
+	default String excludedTypes()
+	{
+		return "";
+	}
+
+	@ConfigItem(keyName = SKIPPED, name = "", description = "", hidden = true)
+	default String skipped()
+	{
+		return "";
+	}
+}

@@ -1,0 +1,359 @@
+#id	name	type	x	y	x2	y2	boatX	boatY	level	ocean	group	sea	hazard	boat	varbit	object	npc
+0	Board Port Sarim	GENERIC	3030	3198	-1	-1	3030	3198	1	Ardent Ocean	Bay of Sarim	Bay of Sarim	-	-	18574	60287	-1
+1	Salvage Station Port Sarim	GENERIC	3029	3207	-1	-1	3029	3207	1	Ardent Ocean	Bay of Sarim	Bay of Sarim	-	-	18575	60462	-1
+2	Wizards Tower	SPYGLASS	3104	3181	-1	-1	3104	3181	1	Ardent Ocean	Bay of Sarim	Bay of Sarim	-	-	18576	59281	-1
+3	Fairy Ring	CURRENT_DUCK	3082	3201	3033	3152	3082	3201	22	Miscellaneous	Bonus currents	Bay of Sarim	-	-	18577	59282	-1
+4	Rock Bay of Sarim	GENERIC	3079	3231	-1	-1	3079	3231	1	Ardent Ocean	Bay of Sarim	Bay of Sarim	-	-	18578	59284	-1
+5	Rowboat Bay of Sarim	GENERIC	3126	3202	-1	-1	3126	3202	1	Ardent Ocean	Bay of Sarim	Bay of Sarim	-	-	18579	59285	-1
+6	Crunch Poster	GENERIC	2944	3138	-1	-1	2944	3138	1	Ardent Ocean	Mudskipper Sound	Mudskipper Sound	-	-	18580	59286	-1
+7	Glider Kharidian Sea	GENERIC	2987	3010	-1	-1	2987	3010	1	Ardent Ocean	Kharidian Sea	Kharidian Sea	-	-	18581	59288	-1
+8	Rowboat Mudskipper Sound	GENERIC	3054	3051	-1	-1	3054	3051	1	Ardent Ocean	Mudskipper Sound	Mudskipper Sound	-	-	18582	59287	-1
+9	Musa Point	CURRENT_DUCK	2890	3121	2967	3065	2890	3121	22	Miscellaneous	Bonus currents	Mudskipper Sound	-	-	18583	59282	-1
+10	Shipyard	SPYGLASS	3008	3049	-1	-1	3008	3049	1	Ardent Ocean	Mudskipper Sound	Mudskipper Sound	-	-	18584	59281	-1
+11	Prying Times	DRINK_CRATE	3013	2998	-1	-1	3013	2998	12	Miscellaneous	Bonus drinks	Kharidian Sea	-	-	18585	59283	-1
+12	Kharidian Sea	MERMAID_GUIDE	2988	2949	-1	-1	2988	2949	38	Miscellaneous	Bonus dives	Kharidian Sea	-	-	18586	-1	15156
+13	Kharidian Sea	CURRENT_DUCK	3145	2963	3049	2962	3145	2963	22	Miscellaneous	Bonus currents	Kharidian Sea	-	-	18587	59282	-1
+14	The Pandemonium	SPYGLASS	3045	2995	-1	-1	3045	2995	1	Ardent Ocean	Kharidian Sea	Kharidian Sea	-	-	18588	59281	-1
+15	Pandemonium 2	GENERIC	2973	2994	-1	-1	2973	2994	1	Ardent Ocean	Kharidian Sea	Kharidian Sea	-	-	18589	59289	-1
+16	Pandemonium 3	GENERIC	3143	2979	-1	-1	3143	2979	1	Ardent Ocean	Kharidian Sea	Kharidian Sea	-	-	18590	59290	-1
+17	Corpse Lumbridge Basin	GENERIC	3133	3053	-1	-1	3133	3053	1	Ardent Ocean	Lumbridge Basin	Lumbridge Basin	-	-	18591	59291	-1
+18	Rock Lumbridge Basin	GENERIC	3182	3136	-1	-1	3182	3136	1	Ardent Ocean	Lumbridge Basin	Lumbridge Basin	-	-	18592	59292	-1
+19	Lumbridge Mine	SPYGLASS	3145	3134	-1	-1	3145	3134	1	Ardent Ocean	Lumbridge Basin	Lumbridge Basin	-	-	18593	59281	-1
+20	Lumbridge Basin	CURRENT_DUCK	3209	3134	3158	3020	3209	3134	22	Miscellaneous	Bonus currents	Lumbridge Basin	-	-	18594	59282	-1
+21	Rock Rimmington Strait	GENERIC	2905	3281	-1	-1	2905	3281	1	Ardent Ocean	Rimmington Strait	Rimmington Strait	-	-	18595	59293	-1
+22	Dragon Statue Rimmington Strait	GENERIC	2873	3260	-1	-1	2873	3260	1	Ardent Ocean	Rimmington Strait	Rimmington Strait	-	-	18596	59294	-1
+23	Karamja Volcano	SPYGLASS	2839	3210	-1	-1	2839	3210	1	Ardent Ocean	Rimmington Strait	Rimmington Strait	-	-	18597	59281	-1
+24	Rimmington Strait	CURRENT_DUCK	2902	3317	2872	3273	2902	3317	22	Miscellaneous	Bonus currents	Rimmington Strait	-	-	18598	59282	-1
+25	Thorns Catherby Bay	GENERIC	2897	3335	-1	-1	2897	3335	1	Ardent Ocean	Catherby Bay	Catherby Bay	-	-	18599	59295	-1
+26	Megashrimp Catherby Bay	GENERIC	2760	3364	-1	-1	2760	3364	1	Ardent Ocean	Catherby Bay	Catherby Bay	-	-	18600	59296	-1
+27	Keep Le Faye	SPYGLASS	2784	3401	-1	-1	2784	3401	1	Ardent Ocean	Catherby Bay	Catherby Bay	-	-	18601	59281	-1
+28	Catherby Bay	CURRENT_DUCK	2835	3417	2802	3322	2835	3417	22	Miscellaneous	Bonus currents	Catherby Bay	-	-	18602	59282	-1
+29	Wreck Brimhaven Passage	GENERIC	2741	3270	-1	-1	2741	3270	1	Ardent Ocean	Brimhaven Passage	Brimhaven Passage	-	-	18603	59297	-1
+30	Bottle Brimhaven Passage	GENERIC	2769	3267	-1	-1	2769	3267	1	Ardent Ocean	Brimhaven Passage	Brimhaven Passage	-	-	18604	59298	-1
+31	Fishing Platform	SPYGLASS	2779	3265	-1	-1	2779	3265	1	Ardent Ocean	Brimhaven Passage	Brimhaven Passage	-	-	18605	59281	-1
+32	Brimhaven Passage	CURRENT_DUCK	2648	3244	2743	3215	2648	3244	22	Ardent Ocean	Brimhaven Passage	Brimhaven Passage	-	-	18606	59282	-1
+33	Rowboat Port Khazard	GENERIC	2702	3151	-1	-1	2702	3151	1	Ardent Ocean	Strait of Khazard	Strait of Khazard	-	-	18607	59301	-1
+34	Rock Strait of Khazard	GENERIC	2720	3103	-1	-1	2720	3103	1	Ardent Ocean	Strait of Khazard	Strait of Khazard	-	-	18608	59299	-1
+35	Sign Strait of Khazard	GENERIC	2681	3134	-1	-1	2681	3134	1	Ardent Ocean	Strait of Khazard	Strait of Khazard	-	-	18609	59300	-1
+36	Two Towers	SPYGLASS	2664	3219	-1	-1	2664	3219	1	Ardent Ocean	Strait of Khazard	Strait of Khazard	-	-	18610	59281	-1
+37	Strait of Khazard	CURRENT_DUCK	2664	3172	2640	3095	2664	3172	22	Ardent Ocean	Strait of Khazard	Strait of Khazard	-	-	18611	59282	-1
+38	Smuggled Rum	DRINK_CRATE	2994	3134	-1	-1	2994	3134	12	Miscellaneous	Bonus drinks	Mudskipper Sound	-	-	18612	59283	-1
+39	Sorodamin Bru	DRINK_CRATE	3277	3135	-1	-1	3277	3135	12	Miscellaneous	Bonus drinks	Lumbridge Basin	-	raft	18613	59283	-1
+40	Marrow Wine	DRINK_CRATE	2869	3378	-1	-1	2869	3378	12	Ardent Ocean	Catherby Bay	Catherby Bay	-	-	18614	59283	-1
+41	Slug Balm	DRINK_CRATE	2674	3103	-1	-1	2674	3103	12	Ardent Ocean	Strait of Khazard	Strait of Khazard	-	-	18615	59283	-1
+42	Rimmington Strait	WEATHER	2912	3213	2840	3315	2912	3213	57	Miscellaneous	Bonus weather	Rimmington Strait	-	-	18616	-1	15154
+43	Strait of Khazard	WEATHER	2656	3195	2742	3100	2656	3195	57	Miscellaneous	Bonus weather	Strait of Khazard	-	-	18617	-1	15154
+44	Mudskipper Sound	MERMAID_GUIDE	2979	3085	-1	-1	2979	3085	38	Miscellaneous	Bonus dives	Mudskipper Sound	-	-	18618	-1	15155
+45	Catherby Bay	MERMAID_GUIDE	2873	3397	-1	-1	2873	3397	38	Miscellaneous	Bonus dives	Catherby Bay	-	-	18619	-1	15157
+46	Strait of Khazard	MERMAID_GUIDE	2757	3138	-1	-1	2757	3138	38	Miscellaneous	Bonus dives	Strait of Khazard	-	-	18620	-1	15158
+47	Red Reef	MERMAID_GUIDE	2788	2548	-1	-1	2788	2548	38	Unquiet Ocean	Red Reef	Red Reef	-	-	18621	-1	15159
+48	Barracuda Hq	MERMAID_GUIDE	2276	2598	-1	-1	2276	2598	38	Shrouded Ocean	Barracuda Belt	Barracuda Belt	-	-	18622	-1	15155
+49	Arrow Passage	MERMAID_GUIDE	2917	2765	-1	-1	2917	2765	38	Ardent Ocean	Arrow Passage	Arrow Passage	-	-	18623	-1	15156
+50	Turtle Belt	MERMAID_GUIDE	3014	2556	-1	-1	3014	2556	38	Unquiet Ocean	Turtle Belt	Turtle Belt	-	-	18624	-1	15157
+51	Great Conch	MERMAID_GUIDE	3282	2445	-1	-1	3282	2445	38	Unquiet Ocean	Tortugan Sea	Tortugan Sea	-	-	18625	-1	15158
+52	Rainbow Reef	MERMAID_GUIDE	2256	2312	-1	-1	2256	2312	72	Shrouded Ocean	Rainbow Reef	Rainbow Reef	KELP	-	18626	-1	15159
+53	Anglerfishs Light	MERMAID_GUIDE	2766	2382	-1	-1	2766	2382	38	Unquiet Ocean	Anglerfish's Light	Anglerfish's Light	-	-	18627	-1	15155
+54	The Skullhorde	WEATHER	2542	2541	2732	2641	2542	2541	57	Miscellaneous	Bonus weather	The Skullhorde	-	-	18628	-1	15154
+55	Barracuda Belt	WEATHER	2082	2590	2154	2440	2082	2590	57	Shrouded Ocean	Barracuda Belt	Barracuda Belt	-	-	18629	-1	15154
+56	Arrow Passage	WEATHER	2903	2698	2869	2805	2903	2698	57	Miscellaneous	Bonus weather	Arrow Passage	-	-	18630	-1	15154
+57	Storm Tempor	WEATHER	2979	2905	3058	2866	2979	2905	57	Miscellaneous	Bonus weather	The Storm Tempor	STORM	-	18631	-1	15154
+58	Great Conch	WEATHER	3321	2327	3177	2456	3174	2367	57	Miscellaneous	Bonus weather	Pearl Bank	-	-	18632	-1	15154
+59	Anglerfishs Light	WEATHER	2864	2311	2789	2193	2864	2311	57	Miscellaneous	Bonus weather	Anglerfish's Light	-	-	18633	-1	15154
+60	Spinners Gasp	DRINK_CRATE	2677	2654	-1	-1	2677	2654	12	Ardent Ocean	The Simian Sea	The Simian Sea	-	-	18634	59283	-1
+61	Barracuda Brew	DRINK_CRATE	2282	2506	-1	-1	2282	2506	12	Shrouded Ocean	Barracuda Belt	Barracuda Belt	-	-	18635	59283	-1
+62	Banana Daiquiri	DRINK_CRATE	2816	2733	-1	-1	2816	2733	12	Ardent Ocean	Arrow Passage	Arrow Passage	-	-	18636	59283	-1
+63	Kharazi Cooler	DRINK_CRATE	2888	2857	-1	-1	2888	2857	12	Ardent Ocean	Kharazi Strait	Kharazi Strait	-	-	18637	59283	-1
+64	Dognose Draught	DRINK_CRATE	3046	2665	-1	-1	3046	2665	12	Unquiet Ocean	Turtle Belt	Turtle Belt	-	-	18638	59283	-1
+65	Way Home	DRINK_CRATE	3098	2458	-1	-1	3098	2458	12	Unquiet Ocean	Sea of Shells	Sea of Shells	-	-	18639	59283	-1
+66	Platinum Rum	DRINK_CRATE	2205	2303	-1	-1	2205	2303	72	Shrouded Ocean	Rainbow Reef	Rainbow Reef	KELP	-	18640	59283	-1
+67	Light Dark	DRINK_CRATE	2840	2280	-1	-1	2840	2280	12	Unquiet Ocean	Anglerfish's Light	Anglerfish's Light	-	-	18641	59283	-1
+68	The Simian Sea	CURRENT_DUCK	2691	2703	2807	2700	2691	2703	22	Ardent Ocean	The Simian Sea	The Simian Sea	-	-	18642	59282	-1
+69	Pest Island	CURRENT_DUCK	2665	2560	2654	2610	2665	2560	22	Ardent Ocean	The Simian Sea	The Simian Sea	-	-	18643	59282	-1
+70	Kharazi Strait	CURRENT_DUCK	2767	2895	2764	2994	2767	2895	22	Ardent Ocean	Kharazi Strait	Kharazi Strait	-	-	18644	59282	-1
+71	Red Reef	CURRENT_DUCK	2902	2548	2906	2494	2902	2548	22	Unquiet Ocean	Red Reef	Red Reef	-	-	18645	59282	-1
+72	Storm Tempor	CURRENT_DUCK	3001	2847	3058	2833	3001	2847	24	Ardent Ocean	The Storm Tempor	The Storm Tempor	STORM	-	18646	59282	-1
+73	Great Conch	CURRENT_DUCK	3204	2367	3279	2398	3204	2367	22	Unquiet Ocean	Sea of Shells	Sea of Shells	-	-	18647	59282	-1
+74	Rainbow Reef	CURRENT_DUCK	2335	2286	2330	2285	2335	2286	72	Shrouded Ocean	Rainbow Reef	Rainbow Reef	KELP	-	18648	59282	-1
+75	The Lonely Sea	CURRENT_DUCK	2624	2415	2534	2515	2624	2415	22	Unquiet Ocean	The Lonely Sea	The Lonely Sea	-	-	18649	59282	-1
+76	Void Knights	SPYGLASS	2654	2682	-1	-1	2654	2682	1	Ardent Ocean	The Simian Sea	The Simian Sea	-	-	18650	59281	-1
+77	Monkey Temple	SPYGLASS	2828	2785	-1	-1	2828	2785	1	Ardent Ocean	Arrow Passage	Arrow Passage	-	-	18651	59281	-1
+78	Kharazi Cave	SPYGLASS	2945	2878	-1	-1	2945	2878	24	Ardent Ocean	Kharazi Strait	Kharazi Strait	STORM	-	18652	59281	-1
+79	Dognose Island	SPYGLASS	3050	2656	-1	-1	3062	2639	40	Unquiet Ocean	Turtle Belt	Turtle Belt	-	-	18653	59281	-1
+80	Unkah Ship	SPYGLASS	3144	2854	-1	-1	3144	2854	24	Ardent Ocean	The Storm Tempor	The Storm Tempor	STORM	-	18654	59281	-1
+81	Tortugan Village	SPYGLASS	3187	2430	-1	-1	3174	2367	45	Unquiet Ocean	Sea of Shells	Sea of Shells	-	-	18655	59281	-1
+82	Conch Mountain	SPYGLASS	3154	2548	-1	-1	3154	2548	1	Unquiet Ocean	Bay of Elidinis	Bay of Elidinis	-	-	18656	59281	-1
+83	Anglerfishs Lighthouse	SPYGLASS	2895	2326	-1	-1	2895	2326	1	Unquiet Ocean	Anglerfish's Light	Anglerfish's Light	-	-	18657	59281	-1
+84	Atoll Cape	GENERIC	2681	2714	-1	-1	2681	2714	1	Ardent Ocean	The Simian Sea	The Simian Sea	-	-	18658	59302	-1
+85	Banana Boat	GENERIC	2693	2793	-1	-1	2693	2793	1	Ardent Ocean	Oo'glog Channel	Oo'glog Channel	-	-	18659	59303	-1
+86	Dead Shifter	GENERIC	2804	2460	-1	-1	2804	2460	1	Unquiet Ocean	Red Reef	Red Reef	-	-	18660	59304	-1
+87	Pest Shipwreck	GENERIC	2587	2593	-1	-1	2587	2593	1	Shrouded Ocean	The Skullhorde	The Skullhorde	-	-	18661	59305	-1
+88	Barracuda Rope	GENERIC	2149	2615	-1	-1	2149	2615	1	Shrouded Ocean	Barracuda Belt	Barracuda Belt	-	-	18662	59306	-1
+89	Barracuda Portion	GENERIC	2281	2447	-1	-1	2281	2447	1	Shrouded Ocean	Barracuda Belt	Barracuda Belt	-	-	18663	59307	-1
+90	Glider Kharazi Strait	GENERIC	2781	2815	-1	-1	2781	2815	1	Ardent Ocean	Kharazi Strait	Kharazi Strait	-	-	18664	59308	-1
+91	Sea Monkeys	GENERIC	2881	2750	-1	-1	2881	2750	1	Ardent Ocean	Arrow Passage	Arrow Passage	-	-	18665	59309	-1
+92	Map Bottle	GENERIC	2798	2891	-1	-1	2798	2891	1	Ardent Ocean	Kharazi Strait	Kharazi Strait	-	-	18666	59310	-1
+93	Rapidless Rapid	GENERIC	2843	2837	-1	-1	2843	2837	1	Ardent Ocean	Kharazi Strait	Kharazi Strait	-	-	18667	59311	-1
+94	Treasure Chest	GENERIC	3075	2601	-1	-1	3075	2601	1	Unquiet Ocean	Turtle Belt	Turtle Belt	-	-	18668	59312	-1
+95	Crab Statue	GENERIC	2066	2608	-1	-1	2066	2608	1	Shrouded Ocean	Barracuda Belt	Barracuda Belt	-	-	18669	59313	-1
+96	Desert Trout	GENERIC	3033	2796	-1	-1	3033	2796	24	Ardent Ocean	The Storm Tempor	The Storm Tempor	STORM	-	18670	59314	-1
+97	Lightning Rod	GENERIC	3065	2885	-1	-1	3065	2885	24	Ardent Ocean	The Storm Tempor	The Storm Tempor	STORM	-	18671	59315	-1
+98	Minor Conch	GENERIC	3284	2514	-1	-1	3284	2514	1	Unquiet Ocean	Tortugan Sea	Tortugan Sea	-	-	18672	59316	-1
+99	Crab Apple	GENERIC	3216	2466	-1	-1	3174	2367	45	Unquiet Ocean	Tortugan Sea	Tortugan Sea	-	-	18673	59317	-1
+100	Gnome Ball	GENERIC	2336	2267	-1	-1	2336	2267	72	Shrouded Ocean	Rainbow Reef	Rainbow Reef	KELP	-	18674	59318	-1
+101	Edge Boat	GENERIC	2334	2118	-1	-1	2334	2118	72	Shrouded Ocean	Rainbow Reef	Rainbow Reef	KELP	-	18675	59319	-1
+102	Dragon Scales	GENERIC	2634	2392	-1	-1	2634	2392	1	Unquiet Ocean	The Lonely Sea	The Lonely Sea	-	-	18676	59320	-1
+103	Large Light	GENERIC	2719	2296	-1	-1	2719	2296	1	Unquiet Ocean	Anglerfish's Light	Anglerfish's Light	-	-	18677	59321	-1
+104	Gutanoth Bay	WEATHER	2638	3009	2618	2879	2638	3009	57	Miscellaneous	Bonus weather	Gu'tanoth Bay	-	-	18678	-1	15154
+105	Breakbone Strait	WEATHER	2335	2921	2473	2725	2335	2921	57	Miscellaneous	Bonus weather	Breakbone Strait	FETID	-	18679	-1	15154
+106	Soul Bay	WEATHER	2140	2806	2021	2681	2140	2806	57	Shrouded Ocean	Soul Bay	Soul Bay	-	-	18680	-1	15154
+107	Zul Egil	WEATHER	2149	3068	2253	2987	2149	3068	66	Western Ocean	Porth Neigwl	Porth Neigwl	CRYSTAL	-	18681	-1	15154
+108	Ogre Island	SPYGLASS	2597	3027	-1	-1	2597	3027	1	Ardent Ocean	Gu'tanoth Bay	Gu'tanoth Bay	-	-	18682	59281	-1
+109	Cove Throne	SPYGLASS	2605	2867	-1	-1	2605	2867	1	Ardent Ocean	Oo'glog Channel	Oo'glog Channel	-	-	18683	59281	-1
+110	Myths Guild	SPYGLASS	2429	2852	-1	-1	2429	2852	40	Shrouded Ocean	Breakbone Strait	Breakbone Strait	FETID	-	18684	59281	-1
+111	Cape Soul Island	SPYGLASS	2342	2768	-1	-1	2319	2774	61	Shrouded Ocean	Sea of Souls	Sea of Souls	FETID	-	18685	59281	-1
+112	Toad Ponds	SPYGLASS	2399	3027	-1	-1	2399	3027	40	Shrouded Ocean	Backwater	Backwater	FETID	-	18686	59281	-1
+113	Ruined Tower	SPYGLASS	2128	2983	-1	-1	2128	2983	1	Shrouded Ocean	Zul-Egil	Zul-Egil	-	-	18687	59281	-1
+114	Zul Andra	SPYGLASS	2199	3036	-1	-1	2199	3036	40	Shrouded Ocean	Zul-Egil	Zul-Egil	FETID	-	18688	59281	-1
+115	Ogre Prayer	DRINK_CRATE	2624	3069	-1	-1	2624	3069	12	Ardent Ocean	Gu'tanoth Bay	Gu'tanoth Bay	-	-	18689	59283	-1
+116	Point Punch	DRINK_CRATE	2691	2940	-1	-1	2691	2940	12	Ardent Ocean	Feldip Gulf	Feldip Gulf	-	-	18690	59283	-1
+117	Ooglug	DRINK_CRATE	2595	2787	-1	-1	2595	2787	12	Ardent Ocean	Oo'glog Channel	Oo'glog Channel	-	-	18691	59283	-1
+118	Myths Mixer	DRINK_CRATE	2556	2664	-1	-1	2556	2664	12	Shrouded Ocean	Mythic Sea	Mythic Sea	-	-	18692	59283	-1
+119	Goldless Ale	DRINK_CRATE	2334	2781	-1	-1	2334	2781	40	Shrouded Ocean	Breakbone Strait	Breakbone Strait	FETID	-	18693	59283	-1
+120	Destructors Cocktail	DRINK_CRATE	2318	2966	-1	-1	2318	2966	40	Shrouded Ocean	Backwater	Backwater	FETID	-	18694	59283	-1
+121	Zogres Kiss	DRINK_CRATE	2476	2969	-1	-1	2476	2969	40	Shrouded Ocean	Backwater	Backwater	FETID	-	18695	59283	-1
+122	Creators Cocktail	DRINK_CRATE	2086	2882	-1	-1	2086	2882	12	Shrouded Ocean	Soul Bay	Soul Bay	-	-	18696	59283	-1
+123	Soul Bottle	DRINK_CRATE	2221	2765	-1	-1	2221	2765	12	Shrouded Ocean	Sea of Souls	Sea of Souls	-	-	18697	59283	-1
+124	Zul Rye	DRINK_CRATE	2279	3036	-1	-1	2279	3036	40	Shrouded Ocean	Zul-Egil	Zul-Egil	FETID	-	18698	59283	-1
+125	Gutanoth Bay	MERMAID_GUIDE	2676	3035	-1	-1	2676	3035	38	Ardent Ocean	Gu'tanoth Bay	Gu'tanoth Bay	-	-	18699	-1	15156
+126	Ooglog Channel	MERMAID_GUIDE	2529	2829	-1	-1	2529	2829	40	Ardent Ocean	Oo'glog Channel	Oo'glog Channel	FETID	-	18700	-1	15157
+127	Mythic Sea	MERMAID_GUIDE	2446	2784	-1	-1	2446	2784	40	Shrouded Ocean	Mythic Sea	Mythic Sea	FETID	-	18701	-1	15158
+128	Backwater	MERMAID_GUIDE	2469	3006	-1	-1	2469	3006	40	Shrouded Ocean	Backwater	Backwater	FETID	-	18702	-1	15159
+129	Soul Bay	MERMAID_GUIDE	2012	2874	-1	-1	2012	2874	38	Shrouded Ocean	Soul Bay	Soul Bay	-	-	18703	-1	15155
+130	Feldip Gulf	CURRENT_DUCK	2645	2974	2749	2971	2645	2974	22	Ardent Ocean	Feldip Gulf	Feldip Gulf	-	-	18704	59282	-1
+131	Mythic Sea	CURRENT_DUCK	2495	2708	2533	2736	2495	2708	40	Shrouded Ocean	Mythic Sea	Mythic Sea	FETID	-	18705	59282	-1
+132	Breakbone Strait	CURRENT_DUCK	2340	2896	2456	2895	2340	2896	40	Shrouded Ocean	Breakbone Strait	Breakbone Strait	FETID	-	18706	59282	-1
+133	Soul Bay	CURRENT_DUCK	2080	2859	2102	2816	2080	2859	22	Shrouded Ocean	Soul Bay	Soul Bay	-	-	18707	59282	-1
+134	Backwater	CURRENT_DUCK	2318	3057	2233	3028	2318	3057	40	Shrouded Ocean	Backwater	Backwater	FETID	-	18708	59282	-1
+135	Ogre Boat	GENERIC	2633	3039	-1	-1	2633	3039	1	Ardent Ocean	Gu'tanoth Bay	Gu'tanoth Bay	-	-	18709	59322	-1
+136	Feldip Ridge	GENERIC	2695	2981	-1	-1	2695	2981	1	Ardent Ocean	Feldip Gulf	Feldip Gulf	-	-	18710	59323	-1
+137	Dead Monster	GENERIC	2634	2882	-1	-1	2634	2882	1	Ardent Ocean	Oo'glog Channel	Oo'glog Channel	-	-	18711	59324	-1
+138	Abandoned Camp	GENERIC	2476	2707	-1	-1	2467	2721	51	Shrouded Ocean	Mythic Sea	Mythic Sea	FETID	-	18712	59325	-1
+139	Soul Shipwreck	GENERIC	2289	2712	-1	-1	2289	2712	1	Shrouded Ocean	Sea of Souls	Sea of Souls	-	-	18713	59326	-1
+140	Army Attire	GENERIC	2460	2881	-1	-1	2460	2881	40	Shrouded Ocean	Breakbone Strait	Breakbone Strait	FETID	-	18714	59327	-1
+141	Diseased Coral	GENERIC	2300	3043	-1	-1	2300	3043	40	Shrouded Ocean	Backwater	Backwater	FETID	-	18715	59328	-1
+142	Snake Eggs	GENERIC	1996	2947	-1	-1	1996	2947	1	Shrouded Ocean	Western Gate	Western Gate	-	-	18716	59329	-1
+143	Large Jellyfish	GENERIC	2089	2797	-1	-1	2089	2797	1	Shrouded Ocean	Soul Bay	Soul Bay	-	-	18717	59330	-1
+144	Poison Spill	GENERIC	2165	3030	-1	-1	2165	3030	40	Shrouded Ocean	Zul-Egil	Zul-Egil	FETID	-	18718	59331	-1
+145	Tirannwn Bight	WEATHER	2130	3395	2041	3328	2130	3395	66	Western Ocean	Tirannwn Bight	Tirannwn Bight	CRYSTAL	-	18719	-1	15154
+146	Porth Neigwl	WEATHER	2118	3159	2028	3220	2118	3159	66	Western Ocean	Porth Neigwl	Porth Neigwl	CRYSTAL	-	18720	-1	15154
+147	Western Gate	CURRENT_DUCK	1978	3106	1951	3046	1978	3106	22	Shrouded Ocean	Western Gate	Western Gate	-	-	18721	59282	-1
+148	Porth Neigwl	CURRENT_DUCK	2071	3186	2161	3150	2071	3186	66	Western Ocean	Porth Neigwl	Porth Neigwl	CRYSTAL	-	18722	59282	-1
+149	Tirannwn Bight	CURRENT_DUCK	2165	3260	2163	3367	2165	3260	66	Western Ocean	Tirannwn Bight	Tirannwn Bight	CRYSTAL	-	18723	59282	-1
+150	Tyras Camp	SPYGLASS	2160	3155	-1	-1	2160	3155	66	Western Ocean	Porth Neigwl	Porth Neigwl	CRYSTAL	-	18724	59281	-1
+151	Prifddinas Gate	SPYGLASS	2163	3318	-1	-1	2163	3318	66	Western Ocean	Tirannwn Bight	Tirannwn Bight	CRYSTAL	-	18725	59281	-1
+152	Western Gate	MERMAID_GUIDE	2041	3023	-1	-1	2041	3023	38	Shrouded Ocean	Western Gate	Western Gate	-	-	18726	-1	15156
+153	Crystal Sea	MERMAID_GUIDE	1979	3211	-1	-1	1979	3211	38	Western Ocean	Crystal Sea	Crystal Sea	-	-	18727	-1	15157
+154	Porth Neigwl	MERMAID_GUIDE	2113	3123	-1	-1	2113	3123	66	Western Ocean	Porth Neigwl	Porth Neigwl	CRYSTAL	-	18728	-1	15158
+155	Sapphire Sea	MERMAID_GUIDE	1762	2611	-1	-1	1762	2611	38	Shrouded Ocean	Sapphire Sea	Sapphire Sea	-	-	18729	-1	15159
+156	Tirannwn Bight	MERMAID_GUIDE	2120	3345	-1	-1	2120	3345	66	Western Ocean	Tirannwn Bight	Tirannwn Bight	CRYSTAL	-	18730	-1	15155
+157	Sharhais Purse	GENERIC	1947	2985	-1	-1	1947	2985	1	Shrouded Ocean	Western Gate	Western Gate	-	-	18731	59332	-1
+158	Elven Ship	GENERIC	1980	3232	-1	-1	1980	3232	1	Western Ocean	Crystal Sea	Crystal Sea	-	-	18732	59333	-1
+159	Halberd Poles	GENERIC	2118	3158	-1	-1	2118	3158	66	Western Ocean	Porth Neigwl	Porth Neigwl	CRYSTAL	-	18733	59334	-1
+160	River Mine	GENERIC	2157	3274	-1	-1	2157	3274	66	Western Ocean	Tirannwn Bight	Tirannwn Bight	CRYSTAL	-	18734	59335	-1
+161	Half Built Ship	GENERIC	2026	3669	-1	-1	2026	3669	1	Western Ocean	Vagabonds Rest	Vagabonds Rest	-	-	18735	59336	-1
+162	Mango Gin	DRINK_CRATE	1993	2972	-1	-1	1993	2972	12	Shrouded Ocean	Western Gate	Western Gate	-	-	18736	59283	-1
+163	Snake Gravy	DRINK_CRATE	2008	3261	-1	-1	2008	3261	12	Western Ocean	Crystal Sea	Crystal Sea	-	-	18737	59283	-1
+164	Crystal Water	DRINK_CRATE	2161	3203	-1	-1	2161	3203	66	Western Ocean	Porth Neigwl	Porth Neigwl	CRYSTAL	-	18738	59283	-1
+165	Underground Milk	DRINK_CRATE	2206	3484	-1	-1	2206	3484	66	Western Ocean	Porth Gwenith	Porth Gwenith	CRYSTAL	-	18739	59283	-1
+166	Elven Wine	DRINK_CRATE	2120	3418	-1	-1	2120	3418	66	Western Ocean	Tirannwn Bight	Tirannwn Bight	CRYSTAL	-	18740	59283	-1
+167	Vagabonds Rest	WEATHER	2283	3520	2118	3587	2283	3520	66	Western Ocean	Porth Gwenith	Porth Gwenith	CRYSTAL	-	18741	-1	15154
+168	Pilgrims Passage	WEATHER	1867	3458	1852	3532	1867	3458	57	Miscellaneous	Bonus weather	Pilgrims' Passage	-	skiff	18742	-1	15154
+169	Winters Edge	WEATHER	1817	3965	1866	3826	1817	3965	78	Northern Ocean	Winter's Edge	Winter's Edge	ICE	-	18743	-1	15154
+170	Porth Gwenith	MERMAID_GUIDE	2283	3459	-1	-1	2283	3459	66	Western Ocean	Porth Gwenith	Porth Gwenith	CRYSTAL	SKIFF	18744	-1	15156
+171	Piscatoris Sea	MERMAID_GUIDE	2236	3593	-1	-1	2236	3593	66	Western Ocean	Piscatoris Sea	Piscatoris Sea	CRYSTAL	-	18745	-1	15157
+172	Gulf of Kourend	MERMAID_GUIDE	1851	3668	-1	-1	1851	3668	38	Miscellaneous	Bonus dives	Gulf of Kourend	-	-	18746	-1	15158
+173	Porth Gwenith	CURRENT_DUCK	2220	3429	2205	3462	2220	3429	66	Western Ocean	Porth Gwenith	Porth Gwenith	CRYSTAL	-	18747	59282	-1
+174	Pilgrims Passage	CURRENT_DUCK	1871	3430	1791	3414	1871	3430	22	Western Ocean	Pilgrims' Passage	Pilgrims' Passage	-	-	18748	59282	-1
+175	Gulf of Kourend	CURRENT_DUCK	1813	3664	1831	3697	1813	3664	22	Western Ocean	Gulf of Kourend	Gulf of Kourend	-	-	18749	59282	-1
+176	Winters Edge	CURRENT_DUCK	1866	3911	2054	3889	1866	3911	78	Northern Ocean	Winter's Edge	Winter's Edge	ICE	-	18750	59282	-1
+177	Fishing Colony	SPYGLASS	2303	3700	-1	-1	2303	3700	1	Western Ocean	Piscatoris Sea	Piscatoris Sea	-	-	18751	59281	-1
+178	Tithe Farm	SPYGLASS	1861	3528	-1	-1	1861	3528	1	Western Ocean	Hosidian Sea	Hosidian Sea	-	-	18752	59281	-1
+179	Port Piscarilius	SPYGLASS	1846	3769	-1	-1	1846	3769	1	Western Ocean	Gulf of Kourend	Gulf of Kourend	-	-	18753	59281	-1
+180	River of Souls	SPYGLASS	1793	3978	-1	-1	1793	3978	78	Northern Ocean	Everwinter Sea	Everwinter Sea	ICE	-	18754	59281	-1
+181	Sea Spray	DRINK_CRATE	2079	3655	-1	-1	2079	3655	12	Western Ocean	Vagabonds Rest	Vagabonds Rest	-	-	18755	59283	-1
+182	Bankers Draught	DRINK_CRATE	1887	3556	-1	-1	1887	3556	12	Western Ocean	Hosidian Sea	Hosidian Sea	-	-	18756	59283	-1
+183	Headless Unicornman	DRINK_CRATE	1934	3742	-1	-1	1934	3742	12	Western Ocean	Gulf of Kourend	Gulf of Kourend	-	-	18757	59283	-1
+184	Soul Juice	DRINK_CRATE	1898	4069	-1	-1	1898	4069	78	Northern Ocean	Winter's Edge	Winter's Edge	ICE	-	18758	59283	-1
+185	Crystal Dinghy	GENERIC	2210	3445	-1	-1	2210	3445	66	Western Ocean	Porth Gwenith	Porth Gwenith	CRYSTAL	-	18759	59337	-1
+186	Hunter Outfits	GENERIC	2133	3589	-1	-1	2133	3589	1	Western Ocean	Vagabonds Rest	Vagabonds Rest	-	-	18760	59338	-1
+187	Kraken Slime	GENERIC	2300	3662	-1	-1	2300	3662	1	Western Ocean	Piscatoris Sea	Piscatoris Sea	-	-	18761	59339	-1
+188	Discarded Plough	GENERIC	1855	3586	-1	-1	1855	3586	1	Western Ocean	Hosidian Sea	Hosidian Sea	-	-	18762	59340	-1
+189	Broken Crane	GENERIC	1847	3796	-1	-1	1847	3796	1	Western Ocean	Gulf of Kourend	Gulf of Kourend	-	-	18763	59341	-1
+190	Toad Spawn	GENERIC	1762	4005	-1	-1	1762	4005	78	Northern Ocean	Everwinter Sea	Everwinter Sea	ICE	-	18764	59342	-1
+191	Menaphos Pyramid	SPYGLASS	3145	2734	-1	-1	3145	2734	1	Ardent Ocean	Menaphite Sea	Menaphite Sea	-	-	18765	59281	-1
+192	Menaphite Sea	MERMAID_GUIDE	3044	2722	-1	-1	3044	2722	38	Ardent Ocean	Menaphite Sea	Menaphite Sea	-	-	18766	-1	15159
+193	Sand Pit	GENERIC	3143	2770	-1	-1	3143	2770	1	Ardent Ocean	Menaphite Sea	Menaphite Sea	-	-	18767	59343	-1
+194	Menaphite Sea	CURRENT_DUCK	3185	2654	3146	2599	3185	2654	22	Ardent Ocean	Menaphite Sea	Menaphite Sea	-	-	18768	59282	-1
+195	Crocodile Tears	DRINK_CRATE	3190	2706	-1	-1	3190	2706	12	Ardent Ocean	Menaphite Sea	Menaphite Sea	-	-	18769	59283	-1
+196	Crab Eyes	GENERIC	2587	3657	-1	-1	2587	3657	1	Northern Ocean	Fremensund	Fremensund	-	-	18770	59344	-1
+197	Tree Roots	GENERIC	2479	3546	-1	-1	2479	3546	1	Northern Ocean	Grandroot Bay	Grandroot Bay	-	-	18771	59345	-1
+198	Ghrim Sign	GENERIC	2528	3818	-1	-1	2528	3818	1	Northern Ocean	V's Belt	V's Belt	-	-	18772	59346	-1
+199	Neds Book	GENERIC	2383	3769	-1	-1	2383	3769	1	Northern Ocean	Fremennik Strait	Fremennik Strait	-	-	18773	59347	-1
+200	Kebbit Burrow	GENERIC	2726	3855	-1	-1	2726	3855	78	Northern Ocean	Idestia Strait	Idestia Strait	ICE	-	18774	59348	-1
+201	Magic Wards	GENERIC	2225	3892	-1	-1	2225	3892	1	Northern Ocean	Lunar Bay	Lunar Bay	-	-	18775	59349	-1
+202	Dead Livid	GENERIC	2083	3953	-1	-1	2083	3953	78	Northern Ocean	Winter's Edge	Winter's Edge	ICE	-	18776	59350	-1
+203	Lunar Brooms	GENERIC	2144	4067	-1	-1	2144	4067	78	Northern Ocean	Lunar Sea	Lunar Sea	ICE	-	18777	59351	-1
+204	Fearless Fremennik	GENERIC	2426	3961	-1	-1	2426	3961	78	Northern Ocean	Kannski Tides	Kannski Tides	ICE	-	18778	59352	-1
+205	Discarded Sled	GENERIC	2783	3882	-1	-1	2783	3882	78	Northern Ocean	Weissmere	Weissmere	ICE	-	18779	59353	-1
+206	Shark Corpse	GENERIC	2587	3919	-1	-1	2587	3919	78	Northern Ocean	Stoneheart Sea	Stoneheart Sea	ICE	-	18780	59354	-1
+207	Kgp Periscope	GENERIC	2709	4124	-1	-1	2709	4124	78	Northern Ocean	Shiverwake Expanse	Shiverwake Expanse	ICE	-	18781	59355	-1
+208	Ice Ship	GENERIC	2902	3965	-1	-1	2902	3965	78	Northern Ocean	Weiss Melt	Weiss Melt	ICE	-	18782	59356	-1
+209	Fremensund	CURRENT_DUCK	2561	3626	2484	3628	2561	3626	22	Northern Ocean	Fremensund	Fremensund	-	-	18783	59282	-1
+210	Grandroot Bay	CURRENT_DUCK	2369	3507	2404	3591	2369	3507	22	Northern Ocean	Grandroot Bay	Grandroot Bay	-	RAFT	18784	59282	-1
+211	Vs Belt	CURRENT_DUCK	2428	3831	2520	3771	2428	3831	22	Northern Ocean	V's Belt	V's Belt	-	-	18785	59282	-1
+212	Fremennik Strait	CURRENT_DUCK	2305	3795	2340	3875	2305	3795	22	Northern Ocean	Fremennik Strait	Fremennik Strait	-	-	18786	59282	-1
+213	Idestia Strait	CURRENT_DUCK	2695	3828	2716	3757	2695	3828	22	Northern Ocean	Idestia Strait	Idestia Strait	-	-	18787	59282	-1
+214	Lunar Bay	CURRENT_DUCK	2159	3849	2202	3799	2159	3849	22	Northern Ocean	Lunar Bay	Lunar Bay	-	-	18788	59282	-1
+215	Everwinter Sea	CURRENT_DUCK	1792	4137	1783	4086	1792	4137	78	Northern Ocean	Everwinter Sea	Everwinter Sea	ICE	-	18789	59282	-1
+216	Kannski Tides	CURRENT_DUCK	2316	3903	2277	4028	2316	3903	78	Northern Ocean	Kannski Tides	Kannski Tides	ICE	-	18790	59282	-1
+217	Weissmere	CURRENT_DUCK	2833	3960	2801	3887	2833	3960	78	Northern Ocean	Weissmere	Weissmere	ICE	-	18791	59282	-1
+218	Stoneheart Sea	CURRENT_DUCK	2433	4006	2459	3996	2433	4006	78	Northern Ocean	Stoneheart Sea	Stoneheart Sea	ICE	-	18792	59282	-1
+219	Weiss Melt	CURRENT_DUCK	2880	3985	2919	4058	2880	3985	78	Northern Ocean	Weiss Melt	Weiss Melt	ICE	-	18793	59282	-1
+220	Fremensund	WEATHER	2594	3644	2513	3738	2594	3644	57	Northern Ocean	Fremensund	Fremensund	-	-	18794	-1	15154
+221	Grandroot Bay	WEATHER	2498	3546	2439	3625	2498	3546	57	Northern Ocean	Grandroot Bay	Grandroot Bay	-	-	18795	-1	15154
+222	Fremennik Strait	WEATHER	2341	3790	2426	3841	2341	3790	57	Northern Ocean	Fremennik Strait	Fremennik Strait	-	-	18796	-1	15154
+223	Idestia Strait	WEATHER	2600	3910	2625	3795	2600	3910	78	Northern Ocean	Idestia Strait	Idestia Strait	ICE	-	18797	-1	15154
+224	Everwinter Sea	WEATHER	1958	4065	2045	4128	1958	4065	78	Northern Ocean	Everwinter Sea	Everwinter Sea	ICE	-	18798	-1	15154
+225	Stoneheart Sea	WEATHER	2447	3995	2371	4058	2447	3995	78	Northern Ocean	Stoneheart Sea	Stoneheart Sea	ICE	-	18799	-1	15154
+226	Shiverwake Expanse	WEATHER	2793	4020	2784	4108	2793	4020	78	Northern Ocean	Shiverwake Expanse	Shiverwake Expanse	ICE	-	18800	-1	15154
+227	Weiss Melt	WEATHER	2951	3962	2866	4020	2951	3962	78	Northern Ocean	Weiss Melt	Weiss Melt	ICE	-	18801	-1	15154
+228	Fremensund	SPYGLASS	2636	3707	-1	-1	2636	3707	1	Northern Ocean	Fremensund	Fremensund	-	-	18802	59281	-1
+229	Grandroot Bay	SPYGLASS	2504	3612	-1	-1	2504	3612	1	Northern Ocean	Grandroot Bay	Grandroot Bay	-	-	18803	59281	-1
+230	Vs Belt	SPYGLASS	2477	3862	-1	-1	2477	3862	1	Northern Ocean	V's Belt	V's Belt	-	-	18804	59281	-1
+231	Fremennik Strait	SPYGLASS	2366	3777	-1	-1	2366	3777	1	Northern Ocean	Fremennik Strait	Fremennik Strait	-	-	18805	59281	-1
+232	Idestia Strait	SPYGLASS	2636	3874	-1	-1	2636	3874	1	Northern Ocean	Idestia Strait	Idestia Strait	-	-	18806	59281	-1
+233	Lunar Bay	SPYGLASS	2160	3901	-1	-1	2160	3901	1	Northern Ocean	Lunar Bay	Lunar Bay	-	-	18807	59281	-1
+234	Winters Edge	SPYGLASS	2051	3913	-1	-1	2051	3913	1	Northern Ocean	Winter's Edge	Winter's Edge	-	-	18808	59281	-1
+235	Lunar Sea	SPYGLASS	2237	4064	-1	-1	2237	4064	78	Northern Ocean	Lunar Sea	Lunar Sea	ICE	-	18809	59281	-1
+236	Kannski Tides	SPYGLASS	2351	3904	-1	-1	2351	3904	78	Northern Ocean	Kannski Tides	Kannski Tides	ICE	-	18810	59281	-1
+237	Weissmere	SPYGLASS	2781	3987	-1	-1	2781	3987	78	Northern Ocean	Weissmere	Weissmere	ICE	-	18811	59281	-1
+238	Stoneheart Sea	SPYGLASS	2620	4059	-1	-1	2620	4059	78	Northern Ocean	Stoneheart Sea	Stoneheart Sea	ICE	-	18812	59281	-1
+239	Shiverwake Expanse	SPYGLASS	2879	4078	-1	-1	2879	4078	78	Northern Ocean	Shiverwake Expanse	Shiverwake Expanse	ICE	-	18813	59281	-1
+240	Weiss Melt	SPYGLASS	2990	3971	-1	-1	2990	3971	78	Northern Ocean	Weiss Melt	Weiss Melt	ICE	-	18814	59281	-1
+241	Fremensund	MERMAID_GUIDE	2518	3690	-1	-1	2518	3690	38	Northern Ocean	Fremensund	Fremensund	-	-	18815	-1	15155
+242	Grandroot Bay	MERMAID_GUIDE	2513	3571	-1	-1	2513	3571	38	Northern Ocean	Grandroot Bay	Grandroot Bay	-	-	18816	-1	15156
+243	Vs Belt	MERMAID_GUIDE	2506	3893	-1	-1	2506	3893	78	Northern Ocean	V's Belt	V's Belt	ICE	-	18817	-1	15157
+244	Idestia Strait	MERMAID_GUIDE	2664	3954	-1	-1	2664	3954	78	Northern Ocean	Idestia Strait	Idestia Strait	ICE	-	18818	-1	15158
+245	Lunar Bay	MERMAID_GUIDE	2221	3833	-1	-1	2221	3833	38	Northern Ocean	Lunar Bay	Lunar Bay	-	-	18819	-1	15159
+246	Winters Edge	MERMAID_GUIDE	1970	3966	-1	-1	1970	3966	78	Northern Ocean	Winter's Edge	Winter's Edge	ICE	-	18820	-1	15155
+247	Lunar Sea	MERMAID_GUIDE	2061	4118	-1	-1	2061	4118	78	Northern Ocean	Lunar Sea	Lunar Sea	ICE	-	18821	-1	15156
+248	Everwinter Sea	MERMAID_GUIDE	1823	4018	-1	-1	1823	4018	78	Northern Ocean	Everwinter Sea	Everwinter Sea	ICE	-	18822	-1	15157
+249	Kannski Tides	MERMAID_GUIDE	2357	3977	-1	-1	2357	3977	78	Northern Ocean	Kannski Tides	Kannski Tides	ICE	-	18823	-1	15158
+250	Weissmere	MERMAID_GUIDE	2816	3975	-1	-1	2816	3975	78	Northern Ocean	Weissmere	Weissmere	ICE	-	18824	-1	15159
+251	Stoneheart Sea	MERMAID_GUIDE	2475	4133	-1	-1	2475	4133	78	Northern Ocean	Stoneheart Sea	Stoneheart Sea	ICE	-	18825	-1	15155
+252	Shiverwake Expanse	MERMAID_GUIDE	2824	4092	-1	-1	2824	4092	78	Northern Ocean	Shiverwake Expanse	Shiverwake Expanse	ICE	-	18826	-1	15156
+253	Fishier Stout	DRINK_CRATE	2689	3732	-1	-1	2689	3732	12	Northern Ocean	Fremensund	Fremensund	-	-	18827	59283	-1
+254	Toad Cider	DRINK_CRATE	2453	3597	-1	-1	2453	3597	12	Northern Ocean	Grandroot Bay	Grandroot Bay	-	-	18828	59283	-1
+255	Blue Lagoon	DRINK_CRATE	2474	3798	-1	-1	2474	3798	12	Northern Ocean	V's Belt	V's Belt	-	-	18829	59283	-1
+256	Fishtongue Tonic	DRINK_CRATE	2273	3745	-1	-1	2273	3745	12	Northern Ocean	Fremennik Strait	Fremennik Strait	-	-	18830	59283	-1
+257	Endless Night	DRINK_CRATE	2651	3811	-1	-1	2651	3811	12	Northern Ocean	Idestia Strait	Idestia Strait	-	-	18831	59283	-1
+258	Exiles Welcome	DRINK_CRATE	2142	3874	-1	-1	2142	3874	12	Northern Ocean	Lunar Bay	Lunar Bay	-	raft	18832	59283	-1
+259	Suqah Cola	DRINK_CRATE	2113	4142	-1	-1	2113	4142	78	Northern Ocean	Lunar Sea	Lunar Sea	ICE	-	18833	59283	-1
+260	Winter Sun	DRINK_CRATE	1757	4150	-1	-1	1757	4150	78	Northern Ocean	Everwinter Sea	Everwinter Sea	ICE	-	18834	59283	-1
+261	Black Lobster	DRINK_CRATE	2359	3878	-1	-1	2359	3878	12	Northern Ocean	Kannski Tides	Kannski Tides	-	RAFT	18835	59283	-1
+262	Dwarvern Wizard	DRINK_CRATE	2775	3935	-1	-1	2775	3935	78	Northern Ocean	Weissmere	Weissmere	ICE	-	18836	59283	-1
+263	Kgp Martini	DRINK_CRATE	2612	4146	-1	-1	2612	4146	78	Northern Ocean	Stoneheart Sea	Stoneheart Sea	ICE	-	18837	59283	-1
+264	Corpse Reviver	DRINK_CRATE	2785	4046	-1	-1	2785	4046	78	Northern Ocean	Shiverwake Expanse	Shiverwake Expanse	ICE	-	18838	59283	-1
+265	Weiss Meltwater	DRINK_CRATE	2912	4154	-1	-1	2912	4154	78	Northern Ocean	Weiss Melt	Weiss Melt	ICE	-	18839	59283	-1
+266	Turtle Belt	CURRENT_DUCK	2947	2584	2969	2610	2947	2584	22	Unquiet Ocean	Turtle Belt	Turtle Belt	-	-	18840	59282	-1
+267	Bay of Elidinis	CURRENT_DUCK	3248	2703	3275	2748	3248	2703	22	Unquiet Ocean	Bay of Elidinis	Bay of Elidinis	-	-	18841	59282	-1
+268	Tortugan Sea	CURRENT_DUCK	3279	2463	3403	2509	3279	2463	22	Unquiet Ocean	Tortugan Sea	Tortugan Sea	-	-	18842	59282	-1
+269	Pearl Bank	CURRENT_DUCK	3337	2179	3414	2134	3337	2179	22	Unquiet Ocean	Pearl Bank	Pearl Bank	-	-	18843	59282	-1
+270	Tortugan Sea	SPYGLASS	3261	2506	-1	-1	3261	2506	1	Unquiet Ocean	Tortugan Sea	Tortugan Sea	-	-	18844	59281	-1
+271	Sea of Shells	MERMAID_GUIDE	2963	2203	-1	-1	2963	2203	38	Unquiet Ocean	Sea of Shells	Sea of Shells	-	-	18845	-1	15157
+272	Bay of Elidinis	MERMAID_GUIDE	3338	2622	-1	-1	3338	2622	38	Unquiet Ocean	Bay of Elidinis	Bay of Elidinis	-	-	18846	-1	15158
+273	Pearl Bank	MERMAID_GUIDE	3276	2130	-1	-1	3276	2130	38	Unquiet Ocean	Pearl Bank	Pearl Bank	-	-	18847	-1	15159
+274	The Lonely Sea	MERMAID_GUIDE	2528	2149	-1	-1	2528	2149	38	Unquiet Ocean	The Lonely Sea	The Lonely Sea	-	-	18848	-1	15155
+275	Bird Nest	GENERIC	2963	2264	-1	-1	2998	2289	47	Unquiet Ocean	Sea of Shells	Sea of Shells	-	-	18849	59357	-1
+276	Golem Corpse	GENERIC	3243	2702	-1	-1	3243	2702	1	Unquiet Ocean	Bay of Elidinis	Bay of Elidinis	-	-	18850	59358	-1
+277	Ship Bottle	GENERIC	3375	2135	-1	-1	3375	2135	1	Unquiet Ocean	Pearl Bank	Pearl Bank	-	-	18851	59359	-1
+278	Reddest Rum	DRINK_CRATE	2778	2523	-1	-1	2778	2523	12	Unquiet Ocean	Red Reef	Red Reef	-	-	18852	59283	-1
+279	Life Water	DRINK_CRATE	3239	2598	-1	-1	3239	2598	12	Unquiet Ocean	Bay of Elidinis	Bay of Elidinis	-	-	18853	59283	-1
+280	Possible Albumen	DRINK_CRATE	3301	2146	-1	-1	3301	2146	12	Unquiet Ocean	Pearl Bank	Pearl Bank	-	-	18854	59283	-1
+281	Alone at Sea	DRINK_CRATE	2522	2248	-1	-1	2522	2248	12	Unquiet Ocean	The Lonely Sea	The Lonely Sea	-	-	18855	59283	-1
+282	Aureum Coast	WEATHER	1779	2940	1802	2808	1779	2940	57	Miscellaneous	Bonus weather	Aureum Coast	-	-	18856	-1	15154
+283	The Everdeep	WEATHER	1928	2791	1895	2665	1928	2791	57	Shrouded Ocean	The Everdeep	The Everdeep	-	-	18857	-1	15154
+284	Southern Expanse	WEATHER	1881	2445	1809	2184	1881	2445	72	Shrouded Ocean	Southern Expanse	Southern Expanse	KELP	-	18858	-1	15154
+285	Fortis Bay	SPYGLASS	1823	3046	-1	-1	1823	3046	1	Shrouded Ocean	Fortis Bay	Fortis Bay	-	-	18859	59281	-1
+286	Aureum Coast	SPYGLASS	1737	2907	-1	-1	1737	2907	1	Shrouded Ocean	Aureum Coast	Aureum Coast	-	-	18860	59281	-1
+287	Wyrms Waters	SPYGLASS	1634	2883	-1	-1	1634	2883	1	Shrouded Ocean	Wyrm's Waters	Wyrm's Waters	-	-	18861	59281	-1
+288	The Everdeep	SPYGLASS	1943	2737	-1	-1	1943	2737	1	Shrouded Ocean	The Everdeep	The Everdeep	-	-	18862	59281	-1
+289	Sapphire Sea	SPYGLASS	1796	2664	-1	-1	1796	2664	1	Shrouded Ocean	Sapphire Sea	Sapphire Sea	-	-	18863	59281	-1
+290	Alco Sol	DRINK_CRATE	1826	2957	-1	-1	1826	2957	12	Shrouded Ocean	Fortis Bay	Fortis Bay	-	-	18864	59283	-1
+291	Portal Perry	DRINK_CRATE	1762	2854	-1	-1	1762	2854	12	Shrouded Ocean	Aureum Coast	Aureum Coast	-	-	18865	59283	-1
+292	Congratulation Wine	DRINK_CRATE	1570	2808	-1	-1	1570	2808	12	Shrouded Ocean	Wyrm's Waters	Wyrm's Waters	-	-	18866	59283	-1
+293	Fish Stoutier	DRINK_CRATE	2387	2477	-1	-1	2387	2477	12	Shrouded Ocean	The Skullhorde	The Skullhorde	-	-	18867	59283	-1
+294	Crystal Vodka	DRINK_CRATE	1854	2771	-1	-1	1854	2771	12	Shrouded Ocean	The Everdeep	The Everdeep	-	-	18868	59283	-1
+295	Comp Kvass	DRINK_CRATE	1675	2478	-1	-1	1675	2478	12	Shrouded Ocean	Sapphire Sea	Sapphire Sea	-	-	18869	59283	-1
+296	Puzzlers Poteen	DRINK_CRATE	1821	2439	-1	-1	1821	2439	72	Shrouded Ocean	Southern Expanse	Southern Expanse	KELP	-	18870	59283	-1
+297	Seagull Nest	GENERIC	1896	2994	-1	-1	1896	2994	1	Shrouded Ocean	Fortis Bay	Fortis Bay	-	-	18871	59360	-1
+298	Wreck Weight	GENERIC	1845	2824	-1	-1	1845	2824	1	Shrouded Ocean	Aureum Coast	Aureum Coast	-	-	18872	59361	-1
+299	Atoll Dictionary	GENERIC	1593	2755	-1	-1	1593	2755	1	Shrouded Ocean	Wyrm's Waters	Wyrm's Waters	-	-	18873	59362	-1
+300	Scary Shadow	GENERIC	1976	2680	-1	-1	1976	2680	1	Shrouded Ocean	The Everdeep	The Everdeep	-	-	18874	59363	-1
+301	Sea Sapphires	GENERIC	1762	2580	-1	-1	1762	2580	1	Shrouded Ocean	Sapphire Sea	Sapphire Sea	-	-	18875	59364	-1
+302	Nothing Sign	GENERIC	1828	2138	-1	-1	1828	2138	72	Shrouded Ocean	Southern Expanse	Southern Expanse	KELP	-	18876	59365	-1
+303	Fortis Bay	CURRENT_DUCK	1779	2988	1900	2984	1779	2988	22	Shrouded Ocean	Fortis Bay	Fortis Bay	-	-	18877	59282	-1
+304	Wyrms Waters	CURRENT_DUCK	1543	2785	1583	2773	1543	2785	22	Shrouded Ocean	Wyrm's Waters	Wyrm's Waters	-	-	18878	59282	-1
+305	The Skullhorde	CURRENT_DUCK	2488	2530	2367	2521	2488	2530	22	Shrouded Ocean	The Skullhorde	The Skullhorde	-	-	18879	59282	-1
+306	Sapphire Sea	CURRENT_DUCK	1745	2662	1695	2662	1745	2662	22	Shrouded Ocean	Sapphire Sea	Sapphire Sea	-	-	18880	59282	-1
+307	Fortis Bay	MERMAID_GUIDE	1898	3048	-1	-1	1898	3048	38	Shrouded Ocean	Fortis Bay	Fortis Bay	-	-	18881	-1	15156
+308	Aureum Coast	MERMAID_GUIDE	1889	2882	-1	-1	1889	2882	38	Shrouded Ocean	Aureum Coast	Aureum Coast	-	-	18882	-1	15157
+309	Wyrms Waters	MERMAID_GUIDE	1711	2818	-1	-1	1711	2818	38	Shrouded Ocean	Wyrm's Waters	Wyrm's Waters	-	-	18883	-1	15158
+310	The Skullhorde	MERMAID_GUIDE	2460	2449	-1	-1	2460	2449	38	Shrouded Ocean	The Skullhorde	The Skullhorde	-	-	18884	-1	15159
+311	Sea of Souls	MERMAID_GUIDE	2118	2716	-1	-1	2118	2716	38	Shrouded Ocean	Sea of Souls	Sea of Souls	-	-	18885	-1	15155
+312	The Everdeep	MERMAID_GUIDE	1942	2650	-1	-1	1942	2650	38	Shrouded Ocean	The Everdeep	The Everdeep	-	-	18886	-1	15156
+313	Southern Expanse	MERMAID_GUIDE	2057	2317	-1	-1	2057	2317	72	Shrouded Ocean	Southern Expanse	Southern Expanse	KELP	-	18887	-1	15157
+314	Crabclaw Bay	WEATHER	1651	3461	1579	3365	1651	3461	57	Miscellaneous	Bonus weather	Crabclaw Bay	-	-	18888	-1	15154
+315	Litus Lucis	WEATHER	1714	3193	1895	3178	1714	3193	57	Miscellaneous	Bonus weather	Litus Lucis	-	-	18889	-1	15154
+316	Great Sound	SPYGLASS	1413	3394	-1	-1	1413	3394	1	Western Ocean	Great Sound	Great Sound	-	-	18890	59281	-1
+317	Crabclaw Bay 1	SPYGLASS	1600	3310	-1	-1	1600	3310	1	Western Ocean	Crabclaw Bay	Crabclaw Bay	-	-	18891	59281	-1
+318	Crabclaw Bay 2	SPYGLASS	1744	3405	-1	-1	1744	3405	1	Western Ocean	Crabclaw Bay	Crabclaw Bay	-	-	18892	59281	-1
+319	Crystal Sea	SPYGLASS	1886	3266	-1	-1	1886	3266	1	Western Ocean	Crystal Sea	Crystal Sea	-	-	18893	59281	-1
+320	Vagabonds Rest	SPYGLASS	2101	3702	-1	-1	2101	3702	1	Western Ocean	Vagabonds Rest	Vagabonds Rest	-	-	18894	59281	-1
+321	Crabclaw Bay	MERMAID_GUIDE	1681	3380	-1	-1	1681	3380	38	Miscellaneous	Bonus dives	Crabclaw Bay	-	-	18895	-1	15158
+322	Hosidian Sea	MERMAID_GUIDE	1969	3597	-1	-1	1969	3597	38	Miscellaneous	Bonus dives	Hosidian Sea	-	-	18896	-1	15159
+323	Pilgrims Passage	MERMAID_GUIDE	1880	3372	-1	-1	1880	3372	38	Miscellaneous	Bonus dives	Pilgrims' Passage	-	-	18897	-1	15155
+324	Litus Lucis	MERMAID_GUIDE	1821	3166	-1	-1	1821	3166	38	Western Ocean	Litus Lucis	Litus Lucis	-	-	18898	-1	15156
+325	Vagabonds Rest	MERMAID_GUIDE	2018	3705	-1	-1	2018	3705	38	Western Ocean	Vagabonds Rest	Vagabonds Rest	-	-	18899	-1	15157
+326	Moonshadow	MERMAID_GUIDE	2044	3792	-1	-1	2044	3792	38	Western Ocean	Moonshadow	Moonshadow	-	-	18900	-1	15158
+327	Great Sound	CURRENT_DUCK	1384	3465	1492	3448	1384	3465	22	Miscellaneous	Bonus currents	Great Sound	-	-	18901	59282	-1
+328	Litus Lucis	CURRENT_DUCK	1721	3237	1785	3197	1721	3237	22	Western Ocean	Litus Lucis	Litus Lucis	-	-	18902	59282	-1
+329	Crystal Sea	CURRENT_DUCK	1920	3296	2059	3299	1920	3296	22	Western Ocean	Crystal Sea	Crystal Sea	-	-	18903	59282	-1
+330	Moonshadow	CURRENT_DUCK	2122	3796	2167	3682	2122	3796	22	Western Ocean	Moonshadow	Moonshadow	-	-	18904	59282	-1
+331	Wild Whisky	DRINK_CRATE	1437	3430	-1	-1	1437	3430	12	Miscellaneous	Bonus drinks	Great Sound	-	-	18905	59283	-1
+332	Roberts Port	DRINK_CRATE	1926	3394	-1	-1	1926	3394	12	Western Ocean	Pilgrims' Passage	Pilgrims' Passage	-	-	18906	59283	-1
+333	Sea Shandy	DRINK_CRATE	1783	3252	-1	-1	1783	3252	12	Western Ocean	Litus Lucis	Litus Lucis	-	-	18907	59283	-1
+334	Monkfish Stout	DRINK_CRATE	2248	3744	-1	-1	2248	3744	12	Western Ocean	Piscatoris Sea	Piscatoris Sea	-	-	18908	59283	-1
+335	Lunarshine	DRINK_CRATE	2030	3829	-1	-1	2030	3829	12	Western Ocean	Moonshadow	Moonshadow	-	-	18909	59283	-1
+336	Beginning Sign	GENERIC	1529	3405	-1	-1	1529	3405	1	Western Ocean	Great Sound	Great Sound	-	-	18910	59366	-1
+337	Barracuda Advert	GENERIC	1656	3304	-1	-1	1656	3304	1	Western Ocean	Great Sound	Great Sound	-	-	18911	59367	-1
+338	Sabotaged Mooring	GENERIC	1789	3401	-1	-1	1789	3401	1	Western Ocean	Crabclaw Bay	Crabclaw Bay	-	-	18912	59368	-1
+339	Chinchompa Table	GENERIC	1887	3424	-1	-1	1887	3424	1	Western Ocean	Pilgrims' Passage	Pilgrims' Passage	-	-	18913	59369	-1
+340	Kraken Skeleton	GENERIC	1871	3177	-1	-1	1871	3177	1	Western Ocean	Litus Lucis	Litus Lucis	-	-	18914	59370	-1
+341	Jail Book	GENERIC	1890	3271	-1	-1	1890	3271	1	Western Ocean	Crystal Sea	Crystal Sea	-	-	18915	59371	-1
+342	Lunar Wreck	GENERIC	2170	3773	-1	-1	2170	3773	1	Western Ocean	Moonshadow	Moonshadow	-	-	18916	59372	-1
+343	Sunset Bay	SPYGLASS	1470	2980	-1	-1	1470	2980	1	Sunset Ocean	Sunset Bay	Sunset Bay	-	-	18917	59281	-1
+344	Misty Sea	SPYGLASS	1387	2840	-1	-1	1387	2840	1	Sunset Ocean	Misty Sea	Misty Sea	-	-	18918	59281	-1
+345	Dusks Maw	WEATHER	1188	2822	1180	2994	1188	2822	57	Miscellaneous	Bonus weather	Dusk's Maw	-	-	18919	-1	15154
+346	Sunset Bay	CURRENT_DUCK	1422	3046	1387	3148	1422	3046	22	Sunset Ocean	Sunset Bay	Sunset Bay	-	raft	18920	59282	-1
+347	Dusks Maw	CURRENT_DUCK	1259	2876	1104	2900	1259	2876	22	Sunset Ocean	Dusk's Maw	Dusk's Maw	-	-	18921	59282	-1
+348	Sunset Bay	MERMAID_GUIDE	1575	2942	-1	-1	1575	2942	38	Sunset Ocean	Sunset Bay	Sunset Bay	-	-	18922	-1	15159
+349	Misty Sea	MERMAID_GUIDE	1322	2628	-1	-1	1322	2628	38	Sunset Ocean	Misty Sea	Misty Sea	-	-	18923	-1	15155
+350	Dusks Maw	MERMAID_GUIDE	1314	2931	-1	-1	1314	2931	38	Sunset Ocean	Dusk's Maw	Dusk's Maw	-	-	18924	-1	15156
+351	Prop Wreck	GENERIC	1448	2896	-1	-1	1448	2896	1	Sunset Ocean	Sunset Bay	Sunset Bay	-	-	18925	59373	-1
+352	Fishing Nets	GENERIC	1439	2716	-1	-1	1439	2716	1	Sunset Ocean	Misty Sea	Misty Sea	-	-	18926	59374	-1
+353	Crab Hole	GENERIC	1232	3005	-1	-1	1232	3005	1	Sunset Ocean	Dusk's Maw	Dusk's Maw	-	-	18927	59375	-1
+354	Drunk Impling	DRINK_CRATE	1426	2865	-1	-1	1426	2865	12	Sunset Ocean	Sunset Bay	Sunset Bay	-	-	18928	59283	-1
+355	Mystery Cider	DRINK_CRATE	1561	2655	-1	-1	1561	2655	12	Sunset Ocean	Misty Sea	Misty Sea	-	-	18929	59283	-1
+356	Sailing Cat	DRINK_CRATE	1050	2886	-1	-1	1050	2886	12	Sunset Ocean	Dusk's Maw	Dusk's Maw	-	-	18930	59283	-1
+357	Charting Tutor	SPYGLASS	3051	9388	-1	-1	3070	2987	1	Ardent Ocean	Kharidian Sea	Kharidian Sea	-	-	18931	59281	-1

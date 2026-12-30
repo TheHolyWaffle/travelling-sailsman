@@ -1,0 +1,31 @@
+// Rebuilds the plugin's data files from the OSRS Wiki and the game's own files. Run after a game update:
+//   ./gradlew -p tools run
+plugins {
+	id 'java'
+	id 'application'
+}
+
+repositories {
+	maven {
+		url = 'https://repo.runelite.net'
+		content {
+			includeGroupByRegex("net\\.runelite.*")
+		}
+	}
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'net.runelite:cache:latest.release'
+	implementation 'net.runelite:runelite-api:latest.release'
+	implementation 'com.google.code.gson:gson:2.8.5'
+}
+
+application {
+	mainClass = 'UpdateData'
+}
+
+run {
+	args = [project.findProperty('cache') ?: "${System.getProperty('user.home')}/.runelite/jagexcache/oldschool/LIVE",
+		file('../src/main/resources/com/travellingsailsman').path]
+}

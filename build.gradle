@@ -1,0 +1,65 @@
+plugins {
+	id 'java'
+}
+
+repositories {
+	mavenLocal()
+	maven {
+		url = 'https://repo.runelite.net'
+		content {
+			includeGroupByRegex("net\\.runelite.*")
+		}
+	}
+	mavenCentral()
+}
+
+def runeLiteVersion = 'latest.release'
+
+configurations {
+	mockitoAgent
+}
+
+dependencies {
+	mockitoAgent('org.mockito:mockito-core:5.20.0') { transitive = false }
+	compileOnly "net.runelite:client:$runeLiteVersion"
+	compileOnly 'org.projectlombok:lombok:1.18.42'
+	annotationProcessor 'org.projectlombok:lombok:1.18.42'
+
+	testImplementation 'junit:junit:4.13.2'
+	testImplementation 'org.mockito:mockito-core:5.20.0'
+	testCompileOnly 'org.projectlombok:lombok:1.18.42'
+	testImplementation "net.runelite:client:$runeLiteVersion"
+	testImplementation "net.runelite:jshell:$runeLiteVersion"
+}
+
+group = 'com.travellingsailsman'
+version = '1.0.0'
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release.set(11)
+}
+
+test {
+	maxParallelForks = 4
+	systemProperty 'java.awt.headless', 'true'
+	// attaching to a running JVM can hang
+	jvmArgs "-javaagent:${configurations.mockitoAgent.asPath}"
+	maxHeapSize = '1g'
+	testLogging {
+		events 'failed'
+		showStandardStreams = true
+		exceptionFormat = 'full'
+	}
+}
+
+tasks.register('run', JavaExec) {
+	description = 'Starts RuneLite in developer mode with this plugin loaded'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.travellingsailsman.DevLauncher'
+	jvmArgs '-ea'
+	if (System.getProperty('os.name').startsWith('Mac')) {
+		jvmArgs '--add-exports=java.desktop/com.apple.eawt=ALL-UNNAMED', '--add-opens=java.desktop/com.apple.eawt=ALL-UNNAMED'
+	}
+	args '--developer-mode', '--debug'
+}
