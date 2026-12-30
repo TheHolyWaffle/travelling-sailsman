@@ -1,6 +1,18 @@
 # Travelling Sailsman
 
-A sea charting route planner for RuneLite. It plans the shortest route past the sea charts you still need, and guides you along it.
+A sea charting route planner for RuneLite. It plans your whole trip past the sea charts you still need as one efficient route, and guides you along it.
+
+## Why a route, and not the nearest chart?
+
+Always sailing to the nearest chart feels efficient, but it leaves stray charts behind that you have to come back for. This plugin looks at every chart you picked at once and works out a good order for all of them.
+
+- **Less sailing.** For all 358 charts, the planned route is 20 to 26% shorter than going to the nearest chart each time. That was simulated from three starting points with a boat that can sail everywhere; your own trip will differ.
+- **Real sailing distances.** Routes go around land and around seas your boat can't handle, not in a straight line.
+- **Teleports are part of the plan.** Some crate drinks send your boat to a port. The route uses them where the free trip saves sailing.
+- **Your trip, your choice.** Plan everything, one ocean, only the ducks, or a handful of charts.
+- **From the dock to the last chart.** It tells you where to board, what to bring, and what to do at each stop.
+
+## How to use it
 
 1. Open the side panel and pick **what** to chart (oddities, spyglass, crates, ducks, diving, weather) and **where**: whole oceans, seas inside them, or single charts. Press **+** to open an ocean or a sea.
    What you've finished or can't do yet is greyed out; hover to see why.
