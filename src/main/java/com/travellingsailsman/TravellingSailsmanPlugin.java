@@ -85,6 +85,8 @@ import net.runelite.client.util.ImageUtil;
 public class TravellingSailsmanPlugin extends Plugin
 {
 	private static final String CHART_PLOTTER = "chartplotter";
+	/** Ticks after boarding or logging in until Chart Plotter should have loaded its map. */
+	private static final int STEER_AGAIN = 5;
 	private static final String SHORTEST_PATH = "shortestpath";
 	private static final String GEAR_KEY = "gear";
 	private static final String STATION_KEY = "station";
@@ -154,6 +156,8 @@ public class TravellingSailsmanPlugin extends Plugin
 	private Stop.Stage stationStage = Stop.Stage.NONE;
 	private Chart duck;
 	private WorldPoint steeredTo;
+	/** Ticks until the course is sent once more, 0 when it isn't needed. */
+	private int steerAgain;
 	/** The gangplank Shortest Path was last sent to. */
 	private WorldPoint walkingTo;
 	private WorldPoint walkedTo;
@@ -778,6 +782,16 @@ public class TravellingSailsmanPlugin extends Plugin
 	{
 		WorldPoint now = locateBoat();
 		boolean boarded = now != null && !aboard;
+		if (boarded)
+		{
+			// Chart Plotter forgets its trip on a hop, and silently ignores a course until its map is loaded
+			steeredTo = null;
+			steerAgain = STEER_AGAIN;
+		}
+		else if (steerAgain > 0 && --steerAgain == 0)
+		{
+			steeredTo = null;
+		}
 		boolean lost = boarded && expected != null && now.distanceTo2D(expected) > LOST;
 		aboard = now != null;
 		if (aboard)
@@ -929,6 +943,10 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			objects.clear();
 			npcs.clear();
+			aboard = false;
+		}
+		else if (e.getGameState() == GameState.CONNECTION_LOST)
+		{
 			aboard = false;
 		}
 	}

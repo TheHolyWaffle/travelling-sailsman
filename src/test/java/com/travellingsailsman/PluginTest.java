@@ -37,6 +37,7 @@ import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.VarbitChanged;
@@ -306,6 +307,73 @@ public class PluginTest
 		assertEquals("chart", first.getName());
 		WorldPoint p = new WorldPoint((Integer) first.getData().get("x"), (Integer) first.getData().get("y"), 0);
 		assertTrue("Chart Plotter needs open water", TestWorld.MAP.isSea(p.getX(), p.getY()));
+	}
+
+	private long courses()
+	{
+		return messages.stream().filter(m -> m.getNamespace().equals("chartplotter") && m.getName().equals("chart")).count();
+	}
+
+	private void ticks(int n)
+	{
+		for (int i = 0; i < n; i++)
+		{
+			tick();
+		}
+	}
+
+	private void states(GameState... states)
+	{
+		for (GameState s : states)
+		{
+			GameStateChanged e = new GameStateChanged();
+			e.setGameState(s);
+			plugin.onGameStateChanged(e);
+		}
+	}
+
+	/** Chart Plotter ignores a course until its map is loaded, which only starts after boarding. */
+	@Test
+	public void sendsTheCourseAgainAfterBoarding() throws Exception
+	{
+		sail(PlayerState.PORT_SARIM);
+		tick();
+		ashore(PlayerState.PORT_SARIM);
+		tick();
+		plan();
+		ticks(10);
+		assertEquals(0, courses());
+		sail(PlayerState.PORT_SARIM);
+		tick();
+		assertEquals(1, courses());
+		ticks(20);
+		assertEquals("once more, and then never again", 2, courses());
+		List<PluginMessage> sent = messages.stream().filter(m -> m.getName().equals("chart")).collect(Collectors.toList());
+		assertEquals(sent.get(0).getData(), sent.get(1).getData());
+	}
+
+	/** Chart Plotter clears its trip in these states. */
+	@Test
+	public void sendsTheCourseAgainAfterLeavingTheWorld() throws Exception
+	{
+		sail(PlayerState.PORT_SARIM);
+		tick();
+		plan();
+		ticks(20);
+		for (GameState left : new GameState[]{GameState.HOPPING, GameState.LOGIN_SCREEN, GameState.CONNECTION_LOST})
+		{
+			messages.clear();
+			states(left, GameState.LOADING, GameState.LOGGED_IN);
+			tick();
+			assertEquals(left.name(), 1, courses());
+			ticks(20);
+			assertEquals(left.name(), 2, courses());
+		}
+		// sailing into a new part of the map keeps the trip
+		messages.clear();
+		states(GameState.LOADING, GameState.LOGGED_IN);
+		ticks(20);
+		assertEquals(0, courses());
 	}
 
 	/** RuneLite implements the config with a proxy in another package. */
