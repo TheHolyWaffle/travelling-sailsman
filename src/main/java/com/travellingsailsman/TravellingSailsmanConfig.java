@@ -162,6 +162,14 @@ public interface TravellingSailsmanConfig extends Config
 		return true;
 	}
 
+	@Alpha
+	@ConfigItem(keyName = "reachColor", name = "In reach colour", section = sceneSection, position = 0,
+		description = "The area around a chart shows from where you can chart it.<br>It fills with this colour once you are inside.")
+	default Color reachColor()
+	{
+		return new Color(0xFF4CD964, true);
+	}
+
 	@ConfigItem(keyName = "highlightItems", name = "Highlight items", section = sceneSection, position = 0,
 		description = "Highlight what to click in your inventory when you reach a chart:<br>spyglass, duck, weather station, bottle or diving gear")
 	default boolean highlightItems()
@@ -196,7 +204,7 @@ public interface TravellingSailsmanConfig extends Config
 	}
 
 	@ConfigItem(keyName = "shortestPath", name = "Walk with Shortest Path", section = sceneSection, position = 4,
-		description = "When you are ashore, let the Shortest Path plugin show the way to your boat, if you have it.<br>This replaces a path you set there yourself.")
+		description = "When you are ashore, let the Shortest Path plugin show the way to your boat, or to a chart on land once you docked for it, if you have it.<br>This replaces a path you set there yourself.")
 	default boolean shortestPath()
 	{
 		return true;

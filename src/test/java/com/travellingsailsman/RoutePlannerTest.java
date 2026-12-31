@@ -123,6 +123,17 @@ public class RoutePlannerTest
 		assertEquals(PlayerState.PORT_SARIM, TestWorld.maxed().level(50).build().portAfter(Drink.FISHIER_STOUT));
 	}
 
+	/** Both are reached from the same landing; the village is on the way to the tree. */
+	@Test
+	public void walksToTheNearestChartFirst()
+	{
+		Chart village = TestWorld.DATA.getCharts().get(81);
+		Chart tree = TestWorld.DATA.getCharts().get(99);
+		List<Stop> stops = List.of(Stop.of(tree, Stop.Stage.NONE, player).get(0), Stop.of(village, Stop.Stage.NONE, player).get(0));
+		List<Stop> order = PLANNER.order(village.getBoat(), stops, 0, DrinkPolicy.SHORTCUT, true, false, 100, () -> false);
+		assertEquals(List.of(village, tree), order.stream().map(Stop::getChart).collect(java.util.stream.Collectors.toList()));
+	}
+
 	@Test
 	public void picksUpAWeatherChartHalfway()
 	{

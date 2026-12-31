@@ -33,9 +33,11 @@ A box on screen shows the current step in plain words, where the chart is, and h
 - **Your account.** Sailing level, quests and charts you already have.
 - **Ducks and walks.** After a duck, the route continues from where it ends up. Charts on land include the walk.
 
+In the game view, an area around each chart shows from where you can chart it. It lights up once you are in reach.
+
 With [Chart Plotter](https://github.com/Dazuzi/chart-plotter) installed, each next stop is sent to it for steering.
 
-With [Shortest Path](https://github.com/Skretzo/shortest-path) installed, planning while ashore immediately shows the way to the dock where your boat is. Both can be turned off in the settings.
+With [Shortest Path](https://github.com/Skretzo/shortest-path) installed, planning while ashore immediately shows the way to the dock where your boat is. When a chart is on land, it leads you there once you have docked, and back to your boat afterwards. Both can be turned off in the settings.
 
 ## Development
 

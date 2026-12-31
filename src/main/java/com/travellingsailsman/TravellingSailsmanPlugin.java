@@ -33,6 +33,7 @@ import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.NPC;
+import net.runelite.api.Perspective;
 import net.runelite.api.Player;
 import net.runelite.api.Quest;
 import net.runelite.api.QuestState;
@@ -40,6 +41,7 @@ import net.runelite.api.Skill;
 import net.runelite.api.Tile;
 import net.runelite.api.WorldEntity;
 import net.runelite.api.WorldView;
+import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameObjectDespawned;
@@ -87,14 +89,21 @@ public class TravellingSailsmanPlugin extends Plugin
 	private static final String CHART_PLOTTER = "chartplotter";
 	/** Ticks after boarding or logging in until Chart Plotter should have loaded its map. */
 	private static final int STEER_AGAIN = 5;
+	/** Chart Plotter ends its trip within 14 tiles of the target; this close it may have. */
+	private static final int REACHED = 20;
+	/** This far away again after that, the stop was sailed past. */
+	private static final int PASSED = 25;
 	private static final String SHORTEST_PATH = "shortestpath";
 	private static final String GEAR_KEY = "gear";
 	private static final String STATION_KEY = "station";
 	private static final int PLAN_MILLIS = 2000;
 	private static final int REPLAN_MILLIS = 700;
-	/** Close enough to a stop to start on it. */
-	private static final int ARRIVED = 20;
+	/** Up to how many tiles away the reach of a chart is logged. */
+	private static final int LOGGED = 25;
 	private static final double DEFAULT_SPEED = 2.5;
+	/** What the game says when charting works or doesn't. */
+	private static final Set<ChatMessageType> REACH_MESSAGES = Set.of(ChatMessageType.GAMEMESSAGE, ChatMessageType.SPAM, ChatMessageType.ENGINE,
+		ChatMessageType.MESBOX, ChatMessageType.DIALOG);
 	private static final int[] BOAT_PORTS = {VarbitID.SAILING_BOAT_1_PORT, VarbitID.SAILING_BOAT_2_PORT, VarbitID.SAILING_BOAT_3_PORT,
 		VarbitID.SAILING_BOAT_4_PORT, VarbitID.SAILING_BOAT_5_PORT};
 	/** Ending up this far from where the boat was expected calls for a new plan. */
@@ -123,7 +132,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	@Getter private volatile long finishedAt;
 	@Getter private volatile double speed = DEFAULT_SPEED;
 	private volatile Guide guide = Guide.UNKNOWN;
-	/** Items to click for the next stop, once there. */
+	/** Items to click for the next stop. */
 	@Getter private volatile Set<Integer> items = Set.of();
 	@Getter private final Map<GameObject, Chart> objects = new ConcurrentHashMap<>();
 	@Getter private final Map<NPC, Chart> npcs = new ConcurrentHashMap<>();
@@ -156,9 +165,13 @@ public class TravellingSailsmanPlugin extends Plugin
 	private Stop.Stage stationStage = Stop.Stage.NONE;
 	private Chart duck;
 	private WorldPoint steeredTo;
+	/** The open water Chart Plotter was sent to for that stop. */
+	private WorldPoint course;
+	/** The boat came close enough for Chart Plotter to end its trip. */
+	private boolean reached;
 	/** Ticks until the course is sent once more, 0 when it isn't needed. */
 	private int steerAgain;
-	/** The gangplank Shortest Path was last sent to. */
+	/** The gangplank or chart Shortest Path was last sent to. */
 	private WorldPoint walkingTo;
 	private WorldPoint walkedTo;
 	private boolean arrow;
@@ -580,25 +593,56 @@ public class TravellingSailsmanPlugin extends Plugin
 			steeredTo = null;
 			return;
 		}
+		if (target.equals(steeredTo))
+		{
+			int distance = boat.distanceTo2D(course);
+			reached |= distance <= REACHED;
+			if (reached && distance > PASSED)
+			{
+				steeredTo = null;
+			}
+		}
 		if (!target.equals(steeredTo))
 		{
 			steeredTo = target;
-			WorldPoint p = planner.approach(target);
-			Map<String, Object> course = new HashMap<>();
-			course.put("x", p.getX());
-			course.put("y", p.getY());
-			eventBus.post(new PluginMessage(CHART_PLOTTER, "chart", course));
+			course = planner.approach(target);
+			reached = false;
+			Map<String, Object> to = new HashMap<>();
+			to.put("x", course.getX());
+			to.put("y", course.getY());
+			eventBus.post(new PluginMessage(CHART_PLOTTER, "chart", to));
 		}
 	}
 
-	/** Shows the way to the boat, once per dock so a path the player removes stays away. */
+	/** Where to walk now: to a chart on land once docked for it, otherwise to the boat. Null when there is nowhere to walk. */
+	private WorldPoint destination()
+	{
+		if (!config.shortestPath() || aboard || route.isEmpty())
+		{
+			return null;
+		}
+		Stop next = route.next().getStop();
+		if (mooredFor(next))
+		{
+			return next.getChart().getLocation();
+		}
+		return dock == null ? null : dock.getGangplank();
+	}
+
+	/** Whether the boat already lies where the walk to this stop starts. */
+	private boolean mooredFor(Stop stop)
+	{
+		return stop.isOnFoot() && boat != null && boat.distanceTo2D(stop.getTarget()) < 30;
+	}
+
+	/** Shows the way there, once per destination so a path the player removes stays away. */
 	private void walk()
 	{
 		if (planning)
 		{
 			return;
 		}
-		WorldPoint to = config.shortestPath() && dock != null && boardingHint() != null ? dock.getGangplank() : null;
+		WorldPoint to = destination();
 		if (Objects.equals(to, walkingTo))
 		{
 			return;
@@ -732,6 +776,33 @@ public class TravellingSailsmanPlugin extends Plugin
 
 	private WorldPoint locateBoat()
 	{
+		WorldEntity e = boatEntity();
+		return e == null ? null : WorldPoint.fromLocal(client, e.getLocalLocation());
+	}
+
+	/** Where the game has the player in the main world, also while standing on a boat. Null when unknown. */
+	LocalPoint playerPosition()
+	{
+		Player me = client.getLocalPlayer();
+		LocalPoint at = me == null ? null : me.getLocalLocation();
+		if (at == null || me.getWorldView() == null || me.getWorldView().isTopLevel())
+		{
+			return at;
+		}
+		WorldEntity e = boatEntity();
+		if (e == null)
+		{
+			return null;
+		}
+		// a moving boat is drawn behind where the server already has it, and the server decides what is in reach
+		LocalPoint drawn = e.getLocalLocation();
+		LocalPoint actual = e.getTargetLocation();
+		return e.transformToMainWorld(at).plus(actual.getX() - drawn.getX(), actual.getY() - drawn.getY());
+	}
+
+	/** The boat the player is on, or null. */
+	private WorldEntity boatEntity()
+	{
 		Player me = client.getLocalPlayer();
 		WorldView top = client.getTopLevelWorldView();
 		if (me == null || top == null || top.isInstance() || me.getWorldView() == null || me.getWorldView().isTopLevel())
@@ -742,7 +813,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			if (e.getWorldView() != null && e.getWorldView().getId() == me.getWorldView().getId())
 			{
-				return WorldPoint.fromLocal(client, e.getLocalLocation());
+				return e;
 			}
 		}
 		return null;
@@ -761,10 +832,8 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			return null;
 		}
-		Stop next = route.next().getStop();
-		if (next.getChart().onFoot() && next.getKind() != Stop.Kind.READING && boat != null && boat.distanceTo2D(next.getTarget()) < 30)
+		if (mooredFor(route.next().getStop()))
 		{
-			// already moored where the walk to this chart starts
 			return null;
 		}
 		return dock != null ? "Board your boat at " + dock.getName()
@@ -840,7 +909,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		steer();
 		walk();
-		items = arrived() ? data.itemsFor(route.next().getStop()) : Set.of();
+		items = itemsToClick();
 	}
 
 	/** The charting items in there. Empty when the container isn't loaded, which the game does while nothing is in it. */
@@ -862,16 +931,29 @@ public class TravellingSailsmanPlugin extends Plugin
 		return guide.missing(stop, data);
 	}
 
-	private boolean arrived()
+	private Set<Integer> itemsToClick()
 	{
 		if (route.isEmpty())
 		{
-			return false;
+			return Set.of();
 		}
 		Stop next = route.next().getStop();
-		Player me = client.getLocalPlayer();
-		return aboard ? boat.distanceTo2D(next.getTarget()) <= ARRIVED
-			: me != null && me.getWorldLocation().distanceTo2D(next.getChart().getLocation()) <= ARRIVED;
+		// once taken from the crate, a bottle can be drunk anywhere
+		return next.getChart().getType() == ChartType.DRINK_CRATE || inReach(next) ? data.itemsFor(next) : Set.of();
+	}
+
+	/** Whether this stop can be done from here, just like the highlight around it shows. */
+	private boolean inReach(Stop next)
+	{
+		LocalPoint me = playerPosition();
+		if (next.isSpot())
+		{
+			LocalPoint spot = LocalPoint.fromWorld(client.getTopLevelWorldView(), next.getTarget());
+			return spot != null && Reach.of(spot, next).contains(me);
+		}
+		Chart chart = next.getChart();
+		return objects.entrySet().stream().anyMatch(e -> e.getValue() == chart && Reach.of(e.getKey(), chart).contains(me))
+			|| npcs.entrySet().stream().anyMatch(e -> e.getValue() == chart && Reach.of(e.getKey(), chart).contains(me));
 	}
 
 	@Subscribe
@@ -1013,11 +1095,52 @@ public class TravellingSailsmanPlugin extends Plugin
 	@Subscribe
 	public void onChatMessage(ChatMessage e)
 	{
+		if (log.isDebugEnabled() && REACH_MESSAGES.contains(e.getType()))
+		{
+			logReach(e.getMessage());
+		}
 		if ((e.getType() == ChatMessageType.GAMEMESSAGE || e.getType() == ChatMessageType.SPAM) && e.getMessage().contains("You release your current duck"))
 		{
 			duck = nearest(ChartType.CURRENT_DUCK);
 			dirty = true;
 		}
+	}
+
+	/** Records where charts, the player and the boat were when the game said something, to find out from where they can be charted. */
+	private void logReach(String said)
+	{
+		LocalPoint me = playerPosition();
+		if (me == null)
+		{
+			return;
+		}
+		WorldEntity boat = boatEntity();
+		objects.forEach((o, c) -> logReach(c, o.sizeX() + "x" + o.sizeY(), o.getLocalLocation(), me, boat, said));
+		npcs.forEach((n, c) -> logReach(c, "npc", n.getLocalLocation(), me, boat, said));
+		if (!route.isEmpty() && route.next().getStop().isSpot())
+		{
+			Stop next = route.next().getStop();
+			LocalPoint spot = LocalPoint.fromWorld(client.getTopLevelWorldView(), next.getTarget());
+			if (spot != null)
+			{
+				logReach(next.getChart(), next.getKind().toString(), spot, me, boat, said);
+			}
+		}
+	}
+
+	private static void logReach(Chart c, String what, LocalPoint at, LocalPoint me, WorldEntity boat, String said)
+	{
+		if (at.distanceTo(me) <= LOGGED * Perspective.LOCAL_TILE_SIZE)
+		{
+			log.debug("Reach: {} {} [{}] player {} boat {} heading {}: {}", c.getType(), c.getName(), what, offset(at, me),
+				boat == null ? "-" : offset(at, boat.getTargetLocation()), boat == null ? "-" : boat.getTargetOrientation(), said);
+		}
+	}
+
+	/** In tiles, from the middle of the chart. */
+	private static String offset(LocalPoint from, LocalPoint to)
+	{
+		return (to.getX() - from.getX()) / (double) Perspective.LOCAL_TILE_SIZE + "," + (to.getY() - from.getY()) / (double) Perspective.LOCAL_TILE_SIZE;
 	}
 
 	/** The chart of this type the player must be working on, going by where they are. */

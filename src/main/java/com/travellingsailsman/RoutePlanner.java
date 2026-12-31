@@ -206,6 +206,8 @@ class RoutePlanner
 	private final class Search
 	{
 		private static final int NEIGHBOURS = 12;
+		/** Walking a tile takes about as long as sailing this many. */
+		private static final float WALK = 1.5f;
 		private final List<Stop> stops;
 		private final int n;
 		private final float[] first;
@@ -226,15 +228,29 @@ class RoutePlanner
 			boolean rules = false;
 			for (int i = 0; i < n; i++)
 			{
-				first[i] = fromStart[in[i]];
+				first[i] = fromStart[in[i]] + toBoat(stops.get(i));
 				float[] row = distances.get(places[index(stops.get(i).getEnd())]);
 				for (int j = 0; j < n; j++)
 				{
-					cost[i][j] = row[in[j]];
+					cost[i][j] = row[in[j]] + walk(stops.get(i), stops.get(j));
 				}
 				rules |= stops.get(i).isJump() || stops.get(i).getChart().getType() == ChartType.WEATHER;
 			}
 			anyRules = rules;
+		}
+
+		/** The walking between two stops, in sailed tiles: straight on when both are reached from the same landing. */
+		private float walk(Stop from, Stop to)
+		{
+			return from.isOnFoot() && to.isOnFoot() && from.getTarget().equals(to.getTarget())
+				? WALK * from.getChart().getLocation().distanceTo2D(to.getChart().getLocation())
+				: toBoat(from) + toBoat(to);
+		}
+
+		/** Walking one way between the boat and this stop. Coordinates in a cave say nothing about the distance. */
+		private float toBoat(Stop s)
+		{
+			return s.isOnFoot() && !s.getChart().isInCave() ? WALK * s.getChart().getLocation().distanceTo2D(s.getTarget()) : 0;
 		}
 
 		List<Stop> run(boolean warm, int millis, BooleanSupplier cancelled)

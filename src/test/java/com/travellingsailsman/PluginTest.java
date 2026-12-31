@@ -159,13 +159,22 @@ public class PluginTest
 	{
 		when(me.getWorldView()).thenReturn(top);
 		when(me.getWorldLocation()).thenReturn(at);
+		when(me.getLocalLocation()).thenReturn(local(at));
 		varbits.put(VarbitID.SAILING_BOARDED_BOAT, 0);
+	}
+
+	private static LocalPoint local(WorldPoint p)
+	{
+		return new LocalPoint(p.getX() * 128 + 64, p.getY() * 128 + 64, -1);
 	}
 
 	private void sail(WorldPoint to)
 	{
 		when(me.getWorldView()).thenReturn(deck);
-		when(boat.getLocalLocation()).thenReturn(new LocalPoint(to.getX() * 128 + 64, to.getY() * 128 + 64, -1));
+		LocalPoint at = local(to);
+		when(boat.getLocalLocation()).thenReturn(at);
+		when(boat.getTargetLocation()).thenReturn(at);
+		when(boat.transformToMainWorld(any())).thenReturn(at);
 		varbits.put(VarbitID.SAILING_BOARDED_BOAT, 1);
 	}
 
@@ -283,11 +292,13 @@ public class PluginTest
 		assertTrue("nothing to steer while ashore", messages.isEmpty());
 		Set<Stop.Kind> seen = new HashSet<>();
 		int steps = 0;
+		Stop last = null;
 		while (!plugin.getRoute().isEmpty())
 		{
 			assertTrue("the route should get shorter", steps++ < 4 * charts);
 			Stop s = plugin.getRoute().next().getStop();
 			seen.add(s.getKind());
+			last = s;
 			doNext();
 			// waits for the new plan when the last stop led away from the route
 			until(() ->
@@ -301,7 +312,8 @@ public class PluginTest
 		assertTrue(plugin.getProgress().isFinished());
 		assertEquals(charts, plugin.getProgress().getTotal());
 		System.out.println("followed " + steps + " stops: " + seen);
-		assertEquals("clear", messages.get(messages.size() - 1).getName());
+		// ending on land, it's the path to walk that has to go
+		assertEquals(last.isOnFoot() ? "getTarget" : "clear", messages.get(messages.size() - 1).getName());
 		PluginMessage first = messages.get(0);
 		assertEquals("chartplotter", first.getNamespace());
 		assertEquals("chart", first.getName());
@@ -374,6 +386,32 @@ public class PluginTest
 		states(GameState.LOADING, GameState.LOGGED_IN);
 		ticks(20);
 		assertEquals(0, courses());
+	}
+
+	/** Chart Plotter ends its trip at the stop, also when the player sails on without charting it. */
+	@Test
+	public void sendsTheCourseAgainAfterSailingPastTheStop() throws Exception
+	{
+		only("Kharidian Sea");
+		excludedTypes = java.util.Arrays.stream(ChartType.values()).filter(t -> t != ChartType.SPYGLASS).map(Enum::name).collect(Collectors.joining(","));
+		sail(PlayerState.PORT_SARIM);
+		tick();
+		plan();
+		ticks(20);
+		WorldPoint stop = plugin.getRoute().next().getStop().getTarget();
+		sail(stop.dx(60));
+		ticks(3);
+		messages.clear();
+		for (int pass = 1; pass <= 2; pass++)
+		{
+			sail(stop);
+			ticks(10);
+			assertEquals("not while at the stop", pass - 1, courses());
+			sail(stop.dx(40));
+			ticks(20);
+			assertEquals("once per time sailing past", pass, courses());
+		}
+		assertEquals(stop, plugin.getRoute().next().getStop().getTarget());
 	}
 
 	/** RuneLite implements the config with a proxy in another package. */
@@ -454,7 +492,33 @@ public class PluginTest
 	}
 
 	@Test
-	public void highlightsTheItemOnArrival() throws Exception
+	public void showsTheWayToAChartOnLandAndBack() throws Exception
+	{
+		only("Kharidian Sea");
+		excludedTypes = java.util.Arrays.stream(ChartType.values()).filter(t -> t != ChartType.SPYGLASS).map(Enum::name).collect(Collectors.joining(","));
+		varbits.put(VarbitID.SAILING_LAST_PERSONAL_BOAT_BOARDED, 1);
+		WorldPoint gangplank = new WorldPoint(3070, 2987, 0);
+		sail(new WorldPoint(3070, 2982, 0));
+		tick();
+		plan();
+		ticks(2);
+		Chart tutor = plugin.getRoute().next().getStop().getChart();
+		assertEquals("Charting Tutor", tutor.getName());
+		assertTrue("nowhere to walk while aboard", walks().isEmpty());
+
+		ashore(gangplank);
+		varbits.put(VarbitID.SAILING_BOAT_1_PORT, 1);
+		ticks(3);
+		assertEquals("sent once", List.of("path" + tutor.getLocation()), walks());
+
+		messages.clear();
+		set(tutor.getVarbit(), 1);
+		ticks(3);
+		assertEquals(List.of("path" + gangplank), walks());
+	}
+
+	@Test
+	public void highlightsTheItemOnceInReach() throws Exception
 	{
 		only("Strait of Khazard");
 		excludedTypes = java.util.Arrays.stream(ChartType.values()).filter(t -> t != ChartType.CURRENT_DUCK).map(Enum::name).collect(Collectors.joining(","));
@@ -462,12 +526,41 @@ public class PluginTest
 		sail(PlayerState.PORT_SARIM);
 		tick();
 		assertTrue("not there yet", plugin.getItems().isEmpty());
-		sail(plugin.getRoute().next().getStop().getTarget());
+		Chart duck = plugin.getRoute().next().getStop().getChart();
+		net.runelite.api.GameObject ripples = mock(net.runelite.api.GameObject.class);
+		when(ripples.getId()).thenReturn(duck.getObjectId());
+		when(ripples.getWorldLocation()).thenReturn(duck.getLocation());
+		when(ripples.getLocalLocation()).thenReturn(local(duck.getLocation()));
+		when(ripples.sizeX()).thenReturn(1);
+		when(ripples.sizeY()).thenReturn(1);
+		net.runelite.api.events.GameObjectSpawned spawned = new net.runelite.api.events.GameObjectSpawned();
+		spawned.setGameObject(ripples);
+		plugin.onGameObjectSpawned(spawned);
+		int reach = duck.getType().getReach();
+		sail(duck.getLocation().dx(reach + 1));
+		tick();
+		assertTrue("nearby, but not in reach", plugin.getItems().isEmpty());
+		// the boat is still drawn out of reach, but the server has it further along
+		LocalPoint ahead = local(duck.getLocation().dx(reach));
+		when(boat.getTargetLocation()).thenReturn(ahead);
 		tick();
 		assertEquals(Set.of(ItemID.SAILING_CHARTING_CURRENT_DUCK), plugin.getItems());
 		doNext();
 		assertEquals(Stop.Kind.DUCK_END, plugin.getRoute().next().getStop().getKind());
 		assertTrue("the duck is in the water", plugin.getItems().isEmpty());
+	}
+
+	@Test
+	public void keepsTheBottleHighlightedAwayFromTheCrate() throws Exception
+	{
+		excludedTypes = java.util.Arrays.stream(ChartType.values()).filter(t -> t != ChartType.DRINK_CRATE).map(Enum::name).collect(Collectors.joining(","));
+		sail(PlayerState.PORT_SARIM);
+		plan();
+		Stop crate = plugin.getRoute().next().getStop();
+		sail(crate.getTarget().dx(60));
+		tick();
+		assertEquals(TestWorld.DATA.itemsFor(crate), plugin.getItems());
+		assertTrue(!plugin.getItems().isEmpty());
 	}
 
 	@Test

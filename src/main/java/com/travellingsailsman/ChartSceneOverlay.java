@@ -1,5 +1,6 @@
 package com.travellingsailsman;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
@@ -22,7 +23,7 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.OverlayUtil;
 import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 
-/** Highlights the charts on the route in the game view: the next one strongly, the others with an outline. */
+/** Highlights the charts on the route in the game view, with the area from which each can be charted. */
 class ChartSceneOverlay extends Overlay
 {
 	private final Client client;
@@ -52,6 +53,7 @@ class ChartSceneOverlay extends Overlay
 			return null;
 		}
 		Stop next = route.next().getStop();
+		LocalPoint player = plugin.playerPosition();
 		Map<Chart, Integer> numbers = new HashMap<>();
 		List<Route.Leg> legs = route.getLegs();
 		for (int i = 0; i < legs.size(); i++)
@@ -61,18 +63,15 @@ class ChartSceneOverlay extends Overlay
 		for (Map.Entry<GameObject, Chart> e : plugin.getObjects().entrySet())
 		{
 			Integer number = numbers.get(e.getValue());
-			if (number == null)
+			// once the duck swims, only its end point matters
+			if (number == null || e.getValue() == next.getChart() && next.getKind() == Stop.Kind.DUCK_END)
 			{
 				continue;
 			}
 			boolean active = e.getValue() == next.getChart();
 			Color color = active ? config.nextColor() : e.getValue().getType().getColor();
 			GameObject object = e.getKey();
-			Polygon tile = object.getCanvasTilePoly();
-			if (tile != null)
-			{
-				OverlayUtil.renderPolygon(g, tile, color);
-			}
+			color = area(g, Reach.of(object, e.getValue()), player, color);
 			outlines.drawOutline(object, active ? 4 : 2, color, active ? 3 : 0);
 			label(g, object.getLocalLocation(), e.getValue(), number, color);
 		}
@@ -85,21 +84,43 @@ class ChartSceneOverlay extends Overlay
 			}
 			boolean active = e.getValue() == next.getChart() && next.getKind() != Stop.Kind.READING;
 			Color color = active ? config.nextColor() : e.getValue().getType().getColor();
+			color = area(g, Reach.of(e.getKey(), e.getValue()), player, color);
 			outlines.drawOutline(e.getKey(), active ? 4 : 2, color, active ? 3 : 0);
 			label(g, e.getKey().getLocalLocation(), e.getValue(), number, color);
 		}
 		// the calm spot and the duck's end point have no object of their own
-		if (next.getKind() == Stop.Kind.READING || next.getKind() == Stop.Kind.DUCK_END)
+		if (next.isSpot())
 		{
 			LocalPoint spot = LocalPoint.fromWorld(client.getTopLevelWorldView(), next.getTarget());
-			Polygon area = spot == null ? null : Perspective.getCanvasTileAreaPoly(client, spot, 5);
-			if (area != null)
+			if (spot != null)
 			{
-				OverlayUtil.renderPolygon(g, area, config.nextColor());
-				label(g, spot, next.getChart(), 1, config.nextColor());
+				Color color = area(g, Reach.of(spot, next), player, config.nextColor());
+				label(g, spot, next.getChart(), 1, color);
 			}
 		}
 		return null;
+	}
+
+	/** Draws from where something can be charted, filled once the player is there. Returns the colour for the rest of the highlight. */
+	private Color area(Graphics2D g, Reach reach, LocalPoint player, Color color)
+	{
+		boolean inside = reach.contains(player);
+		Color shown = inside ? config.reachColor() : color;
+		Polygon area = new Polygon();
+		for (LocalPoint p : reach.outline())
+		{
+			Point on = Perspective.localToCanvas(client, p, client.getTopLevelWorldView().getPlane());
+			// what is behind the camera can't be drawn
+			if (on != null)
+			{
+				area.addPoint(on.getX(), on.getY());
+			}
+		}
+		if (area.npoints > 2)
+		{
+			OverlayUtil.renderPolygon(g, area, shown, new Color(shown.getRed(), shown.getGreen(), shown.getBlue(), inside ? 70 : 0), new BasicStroke(inside ? 3 : 1));
+		}
+		return shown;
 	}
 
 	private void label(Graphics2D g, LocalPoint at, Chart chart, int number, Color color)

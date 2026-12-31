@@ -11,16 +11,16 @@ import lombok.Getter;
 @Getter
 enum Drink
 {
-	// Drinks that move the boat. The detour is the rough cost, in sailed tiles, of getting back aboard.
-	SLUG_BALM(41, 50, "Teleports you and your boat to Witchaven", 2722, 3304, 34),
-	WAY_HOME(65, 200, "Teleports you home; your boat goes to Port Sarim", 3056, 3194, 1),
-	ELVEN_WINE(166, 200, "You wake up in Isafdar; your boat goes to Port Tyras", 2141, 3115, 1),
-	FISHIER_STOUT(253, 300, "Teleports you into a fight with three trolls; your boat goes to Rellekka", 2630, 3709, 62),
-	EXILES_WELCOME(258, 300, "Teleports you to a random Lunar teleport; your boat goes to Lunar Isle", 2157, 3881, 76),
-	WINTER_SUN(260, 300, "Teleports you near Pollnivneach; your boat goes to the Ruins of Unkah", 3143, 2824, 1),
-	KGP_MARTINI(263, 150, "Teleports you to the Rellekka Hunter area; your boat goes to Rellekka", 2630, 3709, 1),
-	PORTAL_PERRY(291, 500, "Teleports you to the Abyss; your boat goes to Port Sarim", 3056, 3194, 1),
-	SEA_SHANDY(333, 20, "Teleports you and your boat to Port Sarim", 3056, 3194, 1),
+	// Drinks that move the boat.
+	SLUG_BALM(41, "Teleports you and your boat to Witchaven", 2722, 3304, 34),
+	WAY_HOME(65, "Teleports you home; your boat goes to Port Sarim", 3056, 3194, 1),
+	ELVEN_WINE(166, "You wake up in Isafdar; your boat goes to Port Tyras", 2141, 3115, 1),
+	FISHIER_STOUT(253, "Teleports you into a fight with three trolls; your boat goes to Rellekka", 2630, 3709, 62),
+	EXILES_WELCOME(258, "Teleports you to a random Lunar teleport; your boat goes to Lunar Isle", 2157, 3881, 76),
+	WINTER_SUN(260, "Teleports you near Pollnivneach; your boat goes to the Ruins of Unkah", 3143, 2824, 1),
+	KGP_MARTINI(263, "Teleports you to the Rellekka Hunter area; your boat goes to Rellekka", 2630, 3709, 1),
+	PORTAL_PERRY(291, "Teleports you to the Abyss; your boat goes to Port Sarim", 3056, 3194, 1),
+	SEA_SHANDY(333, "Teleports you and your boat to Port Sarim", 3056, 3194, 1),
 
 	BANKERS_DRAUGHT(182, "Banks everything you carry and wear"),
 	ALONE_AT_SEA(281, "75 second cutscene while your boat keeps moving: stop in open water"),
@@ -61,7 +61,6 @@ enum Drink
 	}
 
 	private final int chart;
-	private final int detour;
 	private final String warning;
 	private final int portX;
 	private final int portY;
@@ -70,13 +69,12 @@ enum Drink
 
 	Drink(int chart, String warning)
 	{
-		this(chart, 0, warning, 0, 0, 0);
+		this(chart, warning, 0, 0, 0);
 	}
 
-	Drink(int chart, int detour, String warning, int portX, int portY, int portLevel)
+	Drink(int chart, String warning, int portX, int portY, int portLevel)
 	{
 		this.chart = chart;
-		this.detour = detour;
 		this.warning = warning;
 		this.portX = portX;
 		this.portY = portY;

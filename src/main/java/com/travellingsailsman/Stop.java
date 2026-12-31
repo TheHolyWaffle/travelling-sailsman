@@ -20,13 +20,23 @@ class Stop
 	WorldPoint target;
 	/** Where the boat is afterwards; the next leg starts here. */
 	WorldPoint end;
-	/** Extra cost in tiles: getting back to the boat, or walking to a chart on land. */
-	int detour;
 
 	/** The drink at this stop moves the boat elsewhere. */
 	boolean isJump()
 	{
 		return kind == Kind.CHART && !end.equals(target);
+	}
+
+	/** This stop means leaving the boat at the target and walking to the chart. */
+	boolean isOnFoot()
+	{
+		return chart.onFoot() && kind != Kind.READING;
+	}
+
+	/** Just a place at sea, without an object or NPC of its own. */
+	boolean isSpot()
+	{
+		return kind == Kind.READING || kind == Kind.DUCK_END;
 	}
 
 	/** Progress on a chart that takes several steps. */
@@ -39,32 +49,31 @@ class Stop
 	{
 		List<Stop> stops = new ArrayList<>();
 		WorldPoint boat = c.getBoat();
-		int walk = c.onFoot() && c.getLocation().getY() < 5000 ? 3 * c.getLocation().distanceTo2D(boat) : 0;
 		Drink drink = c.getDrink();
 		if (c.getType() == ChartType.WEATHER)
 		{
 			if (stage == Stage.NONE)
 			{
-				stops.add(new Stop(c, Kind.COLLECT, boat, boat, walk));
+				stops.add(new Stop(c, Kind.COLLECT, boat, boat));
 			}
 			if (stage != Stage.STATION_FULL)
 			{
-				stops.add(new Stop(c, Kind.READING, c.getSecond(), c.getSecond(), 0));
+				stops.add(new Stop(c, Kind.READING, c.getSecond(), c.getSecond()));
 			}
-			stops.add(new Stop(c, Kind.RETURN, boat, boat, walk));
+			stops.add(new Stop(c, Kind.RETURN, boat, boat));
 		}
 		else if (c.getSecond() != null)
 		{
 			boolean released = stage == Stage.DUCK_RELEASED;
-			stops.add(new Stop(c, released ? Kind.DUCK_END : Kind.DUCK, released ? c.getSecond() : boat, c.getSecond(), 0));
+			stops.add(new Stop(c, released ? Kind.DUCK_END : Kind.DUCK, released ? c.getSecond() : boat, c.getSecond()));
 		}
 		else if (drink != null && drink.movesBoat())
 		{
-			stops.add(new Stop(c, Kind.CHART, boat, player.portAfter(drink), drink.getDetour()));
+			stops.add(new Stop(c, Kind.CHART, boat, player.portAfter(drink)));
 		}
 		else
 		{
-			stops.add(new Stop(c, Kind.CHART, boat, boat, walk));
+			stops.add(new Stop(c, Kind.CHART, boat, boat));
 		}
 		return stops;
 	}
