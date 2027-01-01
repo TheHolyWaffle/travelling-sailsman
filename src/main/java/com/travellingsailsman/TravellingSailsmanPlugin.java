@@ -227,7 +227,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	protected void shutDown()
 	{
 		generation.incrementAndGet();
-		worker.shutdownNow();
+		worker.shutdown();
 		toolbar.removeNavigation(button);
 		overlayManager.remove(mapOverlay);
 		overlayManager.remove(sceneOverlay);
@@ -453,17 +453,18 @@ public class TravellingSailsmanPlugin extends Plugin
 			}
 			catch (RuntimeException e)
 			{
-				if (!Thread.currentThread().isInterrupted())
+				log.warn("Route planning failed", e);
+				clientThread.invoke(() ->
 				{
-					log.warn("Route planning failed", e);
-					clientThread.invoke(() ->
+					relaying = false;
+					// otherwise it was stopped or replaced by a newer plan
+					if (id == generation.get())
 					{
 						planning = false;
-						relaying = false;
 						message = "Planning failed, please try again";
 						publish();
-					});
-				}
+					}
+				});
 			}
 		});
 	}

@@ -13,10 +13,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntUnaryOperator;
@@ -505,37 +505,19 @@ class RoutePlanner
 			return;
 		}
 		ExecutorService pool = Executors.newFixedThreadPool(threads, new ThreadFactoryBuilder().setNameFormat("travelling-sailsman-%d").setDaemon(true).build());
-		List<java.util.concurrent.Future<?>> work = new ArrayList<>();
-		for (int i = 0; i < n; i++)
+		try
 		{
-			int k = i;
-			work.add(pool.submit(() ->
+			CompletableFuture.allOf(IntStream.range(0, n).mapToObj(i -> CompletableFuture.runAsync(() ->
 			{
 				if (!cancelled.getAsBoolean())
 				{
-					task.accept(k);
+					task.accept(i);
 				}
-			}));
+			}, pool)).toArray(CompletableFuture[]::new)).join();
 		}
-		pool.shutdown();
-		try
+		finally
 		{
-			for (java.util.concurrent.Future<?> f : work)
-			{
-				f.get();
-			}
-			pool.awaitTermination(1, TimeUnit.SECONDS);
-		}
-		catch (InterruptedException e)
-		{
-			pool.shutdownNow();
-			Thread.currentThread().interrupt();
-			throw new IllegalStateException("Route planning interrupted", e);
-		}
-		catch (java.util.concurrent.ExecutionException e)
-		{
-			pool.shutdownNow();
-			throw new IllegalStateException(e.getCause());
+			pool.shutdown();
 		}
 	}
 
