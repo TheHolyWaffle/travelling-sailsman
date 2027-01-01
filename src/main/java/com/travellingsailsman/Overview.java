@@ -97,7 +97,7 @@ class Overview
 	/** XP for the charts on the route, plus every completion bonus the route finishes. */
 	static int xp(Route route, PlayerState player, ChartData data)
 	{
-		Set<Integer> planned = route.getLegs().stream().map(l -> l.getStop().getChart().getId()).collect(Collectors.toSet());
+		Set<Integer> planned = route.chartList().map(Chart::getId).collect(Collectors.toSet());
 		if (planned.isEmpty())
 		{
 			return 0;

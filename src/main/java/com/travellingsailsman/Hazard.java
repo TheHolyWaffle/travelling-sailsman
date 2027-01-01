@@ -15,6 +15,9 @@ enum Hazard
 	KELP("Tangled kelp", "an adamant helm or better", "Build it at a shipyard with Sailing 72 and Construction 59", VarbitID.SAILING_SIDEPANEL_BOAT_TANGLEDKELP_RESISTANT),
 	STORM("Stormy seas", "an oak mast or better", "Build it at a shipyard with Sailing 24 (50 for a sloop) and Construction 11", VarbitID.SAILING_SIDEPANEL_BOAT_STORMRESISTANCE);
 
+	/** Every hazard at once, as a bit set. */
+	static final int ALL = (1 << values().length) - 1;
+
 	private final String label;
 	/** The least that will do. */
 	private final String gear;

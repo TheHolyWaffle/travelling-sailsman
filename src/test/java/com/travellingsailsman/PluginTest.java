@@ -637,4 +637,119 @@ public class PluginTest
 		assertTrue(plugin.getRoute().isEmpty());
 		assertNotSame(route, plugin.getRoute());
 	}
+
+	private void boats(int main, int raftPort, int skiffPort)
+	{
+		varbits.put(VarbitID.SAILING_LAST_PERSONAL_BOAT_BOARDED, main);
+		varbits.put(VarbitID.SAILING_BOAT_1_OWNED, 1);
+		varbits.put(VarbitID.SAILING_BOAT_1_TYPE, 0);
+		varbits.put(VarbitID.SAILING_BOAT_1_PORT, raftPort);
+		varbits.put(VarbitID.SAILING_BOAT_2_OWNED, 1);
+		varbits.put(VarbitID.SAILING_BOAT_2_TYPE, 1);
+		varbits.put(VarbitID.SAILING_BOAT_2_PORT, skiffPort);
+	}
+
+	/** Boards the boat in this slot at the dock where it lies. */
+	private void board(int slot, int port)
+	{
+		varbits.put(VarbitID.SAILING_BOARDED_BOAT_TYPE, slot - 1);
+		sail(TestWorld.DATA.getDocks().get(port).getMooring());
+		set(VarbitID.SAILING_LAST_PERSONAL_BOAT_BOARDED, slot);
+		tick();
+	}
+
+	private void dockAt(int slot, int port)
+	{
+		ashore(TestWorld.DATA.getDocks().get(port).getGangplank());
+		set(slot == 1 ? VarbitID.SAILING_BOAT_1_PORT : VarbitID.SAILING_BOAT_2_PORT, port);
+		tick();
+	}
+
+	private int dockId(Dock dock)
+	{
+		return TestWorld.DATA.getDocks().entrySet().stream().filter(e -> e.getValue().equals(dock)).findFirst().get().getKey();
+	}
+
+	private Stop next()
+	{
+		return plugin.getRoute().next().getStop();
+	}
+
+	private void raftTrip() throws Exception
+	{
+		only("Grandroot Bay", "Kannski Tides", "Piscatoris Sea");
+		boats(2, 30, 6);
+		board(2, 6);
+		plan();
+		assertTrue(plugin.getRoute().getLegs().stream().anyMatch(l -> l.getStop().isSwitch()));
+		for (int i = 0; !next().isSwitch(); i++)
+		{
+			assertTrue(i < 300);
+			Stop s = next();
+			doNext();
+			until(() ->
+			{
+				tick();
+				return !next().equals(s);
+			});
+		}
+	}
+
+	@Test
+	public void picksUpTheRaftAndReturnsToTheSkiff() throws Exception
+	{
+		raftTrip();
+		long total = plugin.getProgress().getTotal();
+		Swap out = next().getSwap();
+		assertEquals("raft", out.name());
+		int dock = dockId(out.getDock());
+		dockAt(2, dock);
+		assertEquals("already where the raft is", null, plugin.getBoarding());
+		assertTrue(next().isSwitch());
+		board(1, dock);
+		Set<Integer> raftCharts = Set.of(210, 261);
+		for (int i = 0; i < 2; i++)
+		{
+			assertTrue(next() + "", raftCharts.contains(next().getChart().getId()) && !next().isSwitch());
+			assertFalse(plugin.isBoatTooBig(next().getChart()));
+			assertEquals("charts for the skiff are kept", total, plugin.getProgress().getTotal());
+			Stop s = next();
+			doNext();
+			if (s.getKind() == Stop.Kind.DUCK)
+			{
+				doNext();
+			}
+		}
+		if (!plugin.getRoute().isEmpty())
+		{
+			assertTrue(next() + "", next().isSwitch() && next().getSwap().isBack());
+			dockAt(1, dock);
+			assertTrue(next().isSwitch());
+			board(2, dock);
+			assertTrue(plugin.getRoute().getLegs().stream().noneMatch(l -> l.getStop().isSwitch()));
+			assertFalse(plugin.getRoute().isEmpty());
+		}
+		assertEquals(total, plugin.getProgress().getTotal());
+	}
+
+	@Test
+	public void recoversTheRaftWhenItCapsizes() throws Exception
+	{
+		raftTrip();
+		long total = plugin.getProgress().getTotal();
+		int dock = dockId(next().getSwap().getDock());
+		dockAt(2, dock);
+		board(1, dock);
+		assertFalse(next().isSwitch());
+		ashore(TestWorld.DATA.getDocks().get(dock).getGangplank());
+		set(VarbitID.SAILING_BOAT_1_PORT, Boat.CAPSIZED);
+		until(() ->
+		{
+			tick();
+			return plugin.getRoute().getLegs().stream().anyMatch(l -> l.getStop().isSwitch() && l.getStop().getSwap().getShipwright() != null);
+		});
+		assertEquals(total, plugin.getProgress().getTotal());
+		Swap swap = plugin.getRoute().getLegs().stream().map(Route.Leg::getStop).filter(Stop::isSwitch).findFirst().get().getSwap();
+		assertTrue(swap.step(), swap.step().contains("recover your capsized raft"));
+	}
 }

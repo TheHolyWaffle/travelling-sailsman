@@ -57,7 +57,8 @@ tasks.register('run', JavaExec) {
 	description = 'Starts RuneLite in developer mode with this plugin loaded'
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.travellingsailsman.DevLauncher'
-	jvmArgs '-ea'
+	// developer mode needs assertions, but a failed one in the GPU plugin freezes the game for good
+	jvmArgs '-ea', '-da:net.runelite.client.plugins.gpu...'
 	if (System.getProperty('os.name').startsWith('Mac')) {
 		jvmArgs '--add-exports=java.desktop/com.apple.eawt=ALL-UNNAMED', '--add-opens=java.desktop/com.apple.eawt=ALL-UNNAMED'
 	}

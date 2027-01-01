@@ -16,7 +16,7 @@ class Progress
 	static Progress of(Set<Integer> goals, Set<Integer> completed, Route route)
 	{
 		int done = (int) goals.stream().filter(completed::contains).count();
-		int left = (int) route.getLegs().stream().map(l -> l.getStop().getChart().getId()).distinct().filter(id -> !completed.contains(id)).count();
+		int left = (int) route.chartList().map(Chart::getId).filter(id -> !completed.contains(id)).count();
 		return new Progress(done, done + left);
 	}
 

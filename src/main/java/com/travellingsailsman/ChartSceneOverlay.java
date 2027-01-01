@@ -53,6 +53,10 @@ class ChartSceneOverlay extends Overlay
 			return null;
 		}
 		Stop next = route.next().getStop();
+		if (plugin.getObjects().isEmpty() && plugin.getNpcs().isEmpty() && !next.isSpot())
+		{
+			return null;
+		}
 		LocalPoint player = plugin.playerPosition();
 		Map<Chart, Integer> numbers = new HashMap<>();
 		List<Route.Leg> legs = route.getLegs();

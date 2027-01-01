@@ -149,6 +149,14 @@ class SeaMap
 		return out;
 	}
 
+	/** Whether you can sail straight from one point to the other. */
+	boolean isClear(WorldPoint from, WorldPoint to, int hazards)
+	{
+		int a = nearest(from);
+		int b = nearest(to);
+		return a >= 0 && b >= 0 && clear(a, b, hazards);
+	}
+
 	/** Straight line check that stays in open water and does not cut a corner through unsafe water. */
 	private boolean clear(int a, int b, int hazards)
 	{

@@ -143,7 +143,7 @@ class RouteMapPainter
 				continue;
 			}
 			double r = i == 0 ? 9 : i < NUMBERED ? 7.5 : 3.5;
-			Color fill = s.getChart().getType().getColor();
+			Color fill = s.color();
 			g.setColor(i == 0 ? next : SHADOW);
 			g.fill(new Ellipse2D.Double(p.x - r - 1.5, p.y - r - 1.5, 2 * r + 3, 2 * r + 3));
 			g.setColor(fill);
@@ -218,15 +218,15 @@ class RouteMapPainter
 	{
 		Stop s = route.getLegs().get(i).getStop();
 		List<String> lines = new ArrayList<>();
-		lines.add(i + 1 + ". " + s.getChart().getName());
-		lines.add(s.getChart().describe());
+		lines.add(i + 1 + ". " + s.title());
+		lines.add(s.describe());
 		lines.add(step);
 		if (s.getKind() == Stop.Kind.CHART && s.getChart().getDrink() != null)
 		{
 			lines.add(s.getChart().getDrink().getWarning());
 		}
 		double tiles = route.getLegs().subList(0, i + 1).stream().mapToDouble(Route.Leg::getTiles).sum();
-		lines.add(s.getChart().getSea() + ", " + Overview.time(tiles, speed) + " away");
+		lines.add((s.isSwitch() ? "" : s.getChart().getSea() + ", ") + Overview.time(tiles, speed) + " away");
 		return lines;
 	}
 }

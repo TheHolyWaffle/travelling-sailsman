@@ -7,6 +7,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Image;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -22,6 +23,7 @@ import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -30,6 +32,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicHTML;
 import javax.swing.text.View;
 import net.runelite.client.ui.ColorScheme;
@@ -71,6 +75,8 @@ class TravellingSailsmanPanel extends PluginPanel
 	private Map<Integer, String> lockedCharts = Map.of();
 	private Map<String, String> lockedRegions = Map.of();
 	private Map<ChartType, String> lockedTypes = Map.of();
+	private final Map<Integer, ImageIcon> smallIcons = new HashMap<>();
+	private final Map<Mark, Icon> marks = new EnumMap<>(Mark.class);
 	private final Map<JComponent, String> tooltips = new HashMap<>();
 
 	TravellingSailsmanPanel(ChartData data, PanelActions actions, IntFunction<BufferedImage> icons)
@@ -200,9 +206,9 @@ class TravellingSailsmanPanel extends PluginPanel
 		return l;
 	}
 
-	private ImageIcon icon(ChartType type, JComponent owner)
+	private ImageIcon icon(int item, JComponent owner)
 	{
-		BufferedImage image = icons.apply(type.getIcon());
+		BufferedImage image = icons.apply(item);
 		if (image instanceof AsyncBufferedImage)
 		{
 			((AsyncBufferedImage) image).onLoaded(owner::repaint);
@@ -213,7 +219,7 @@ class TravellingSailsmanPanel extends PluginPanel
 	private JToggleButton typeButton(ChartType type)
 	{
 		JToggleButton b = new JToggleButton(type.getLabel());
-		b.setIcon(icon(type, b));
+		b.setIcon(icon(type.getIcon(), b));
 		b.setFont(FontManager.getRunescapeSmallFont());
 		b.setVerticalTextPosition(SwingConstants.BOTTOM);
 		b.setHorizontalTextPosition(SwingConstants.CENTER);
@@ -299,7 +305,7 @@ class TravellingSailsmanPanel extends PluginPanel
 		charts.put(c, box);
 		JLabel type = new JLabel();
 		type.setToolTipText(c.getType().getLabel());
-		smallIcon(c.getType(), type);
+		type.setIcon(smallIcon(c.getType().getIcon()));
 		return row(box, type);
 	}
 
@@ -337,15 +343,28 @@ class TravellingSailsmanPanel extends PluginPanel
 		return p;
 	}
 
-	private void smallIcon(ChartType type, JLabel label)
+	/** Shared between rows, because scaling is slow and the rows are made again on every change. */
+	private ImageIcon smallIcon(int item)
 	{
-		BufferedImage image = icons.apply(type.getIcon());
-		Runnable show = () -> label.setIcon(new ImageIcon(image.getScaledInstance(18, 16, java.awt.Image.SCALE_SMOOTH)));
-		show.run();
-		if (image instanceof AsyncBufferedImage)
+		return smallIcons.computeIfAbsent(item, id ->
 		{
-			((AsyncBufferedImage) image).onLoaded(show);
-		}
+			BufferedImage image = icons.apply(id);
+			ImageIcon icon = new ImageIcon(small(image));
+			if (image instanceof AsyncBufferedImage)
+			{
+				((AsyncBufferedImage) image).onLoaded(() -> SwingUtilities.invokeLater(() ->
+				{
+					icon.setImage(small(image));
+					repaint();
+				}));
+			}
+			return icon;
+		});
+	}
+
+	private static Image small(BufferedImage image)
+	{
+		return image.getScaledInstance(18, 16, Image.SCALE_SMOOTH);
 	}
 
 	private static JLabel count(Map<String, JLabel> into, String key)
@@ -387,12 +406,13 @@ class TravellingSailsmanPanel extends PluginPanel
 		Set<ChartType> typesOff = actions.excludedTypes();
 		charts.forEach((c, box) ->
 		{
-			String why = done.contains(c.getId()) ? DONE : lockedCharts.get(c.getId());
+			String why = done.contains(c.getId()) ? "Already charted" : lockedCharts.get(c.getId());
+			Mark mark = mark(why, done.contains(c.getId()));
 			if (why == null && typesOff.contains(c.getType()))
 			{
 				why = c.getType().getLabel() + " are turned off above";
 			}
-			show(box, c.getName(), why, selection.contains(c) ? 1 : 0, 1);
+			show(box, c.getName(), why, mark, selection.contains(c) ? 1 : 0, 1);
 		});
 		data.getRegions().forEach((ocean, seas) ->
 		{
@@ -405,13 +425,15 @@ class TravellingSailsmanPanel extends PluginPanel
 				List<Chart> todo = sea.getValue().stream().filter(c -> !done.contains(c.getId())).collect(Collectors.toList());
 				List<Chart> open = todo.stream().filter(c -> !lockedCharts.containsKey(c.getId())).collect(Collectors.toList());
 				int picked = (int) open.stream().filter(selection::contains).count();
-				show(groups.get(sea.getKey()), sea.getKey(), todo.isEmpty() ? DONE : lockedRegions.get(sea.getKey()), picked, open.size());
+				String why = todo.isEmpty() ? DONE : lockedRegions.get(sea.getKey());
+				show(groups.get(sea.getKey()), sea.getKey(), why, mark(why, todo.isEmpty()), picked, open.size());
 				oceanDone &= todo.isEmpty();
 				oceanPicked += picked;
 				oceanOpen += open.size();
 				touched += picked > 0 ? 1 : 0;
 			}
-			show(oceans.get(ocean), ocean, oceanDone ? DONE : oceanOpen == 0 ? "Locked: open it to see what each sea needs" : null, oceanPicked, oceanOpen);
+			String why = oceanDone ? DONE : oceanOpen == 0 ? "Locked: open it to see what each sea needs" : null;
+			show(oceans.get(ocean), ocean, why, mark(why, oceanDone), oceanPicked, oceanOpen);
 			if (oceanPicked > 0 && oceanPicked < oceanOpen)
 			{
 				oceans.get(ocean).setText(ocean + " (" + touched + ")");
@@ -420,19 +442,46 @@ class TravellingSailsmanPanel extends PluginPanel
 		Set<ChartType> off = actions.excludedTypes();
 		types.forEach((t, b) ->
 		{
-			String locked = data.getCharts().stream().allMatch(c -> c.getType() != t || done.contains(c.getId())) ? DONE : lockedTypes.get(t);
+			boolean charted = data.getCharts().stream().allMatch(c -> c.getType() != t || done.contains(c.getId()));
+			String locked = charted ? DONE : lockedTypes.get(t);
+			Mark mark = mark(locked, charted);
 			b.setEnabled(locked == null);
+			b.setDisabledIcon(mark == null ? null : mark.over(b.getIcon()));
+			disabledText(b, mark);
 			b.setSelected(!off.contains(t) && locked == null);
 			b.setToolTipText(locked != null ? locked : t.getLabel() + ": " + t.getXp() + " XP each. " + (b.isSelected() ? "Included" : "Left out"));
 			b.setForeground(b.isSelected() ? Color.WHITE : ColorScheme.MEDIUM_GRAY_COLOR);
 		});
 	}
 
-	private void show(JCheckBox box, String name, String whyNot, int picked, int open)
+	private static Mark mark(String whyNot, boolean charted)
+	{
+		return whyNot == null ? null : charted ? Mark.CHARTED : Mark.LOCKED;
+	}
+
+	/** The look and feel ignores the foreground of what is disabled. */
+	private static void disabledText(JComponent c, Mark mark)
+	{
+		// setting a style also resets the font
+		Font font = c.getFont();
+		c.putClientProperty("FlatLaf.style", mark == null ? null : "disabledText: " + mark.getTextColor());
+		c.setFont(font);
+	}
+
+	private void show(JCheckBox box, String name, String whyNot, Mark mark, int picked, int open)
 	{
 		boolean some = whyNot == null && picked > 0;
 		boolean all = some && picked == open;
 		box.setEnabled(whyNot == null);
+		Icon icon = mark == null ? null : marks.computeIfAbsent(mark, m ->
+		{
+			// takes the place of the box, so it has to be as large
+			Icon normal = UIManager.getIcon("CheckBox.icon");
+			return m.icon(normal.getIconWidth(), normal.getIconHeight());
+		});
+		box.setIcon(icon);
+		box.setDisabledIcon(icon);
+		disabledText(box, mark);
 		box.setToolTipText(whyNot == null ? tooltips.get(box) : whyNot);
 		box.setSelected(all);
 		// partly selected: named in gold so it isn't mistaken for off
@@ -491,7 +540,7 @@ class TravellingSailsmanPanel extends PluginPanel
 
 	/**
 	 * What the boat still needs for charts that are picked. Charts waiting for a level or a quest aren't repeated here:
-	 * they are greyed out in the list, with the reason.
+	 * they have a padlock in the list, with the reason.
 	 */
 	private void boatNeeds(Overview o, PlayerState p)
 	{
@@ -502,7 +551,7 @@ class TravellingSailsmanPanel extends PluginPanel
 			if (!water.isEmpty())
 			{
 				JLabel l = wrapping(WIDTH);
-				l.setText("<html>" + water.size() + " more depend on your boat's upgrades. Board it once so I can check them.</html>");
+				l.setText("<html>" + water.size() + " left out until I know your boat's upgrades. Board it once so I can check them.</html>");
 				l.setForeground(GOLD);
 				leftOut.add(left(l));
 			}
@@ -514,7 +563,7 @@ class TravellingSailsmanPanel extends PluginPanel
 		}
 		for (BoatSize max : BoatSize.values())
 		{
-			need("a " + max.toString().toLowerCase() + (max == BoatSize.RAFT ? "" : " or smaller"), "Your boat is too big to get there. Bring another one.",
+			need("a " + max.toString().toLowerCase() + (max == BoatSize.RAFT ? "" : " or smaller"), "Your boat is too big, and you have no smaller one that can get there. Shipwrights sell them.",
 				size.stream().filter(c -> c.getMaxBoat() == max).collect(Collectors.toList()));
 		}
 	}
@@ -528,7 +577,8 @@ class TravellingSailsmanPanel extends PluginPanel
 		}
 		if (leftOut.getComponentCount() == 0)
 		{
-			JLabel title = small("Upgrade your boat to add more:");
+			JLabel title = small("Left out, your boat can't get there:");
+			title.setToolTipText("These charts are not in the count above and not in the route");
 			title.setBorder(BorderFactory.createEmptyBorder(4, 0, 2, 0));
 			leftOut.add(left(title));
 		}
@@ -598,8 +648,9 @@ class TravellingSailsmanPanel extends PluginPanel
 	{
 		Route route = o.getRoute();
 		JLabel totals = wrapping(WIDTH);
-		totals.setText(String.format("<html><span style='color:white'>%,.0f tiles, about %s of sailing</span><br>%,d XP including completion bonuses</html>",
-			route.tiles(), Overview.time(route.tiles(), o.getSpeed()), o.getXp()));
+		totals.setText(String.format("%s, %,.0f tiles, %,d XP", Overview.time(route.tiles(), o.getSpeed()), route.tiles(), o.getXp()));
+		totals.setForeground(Color.WHITE);
+		totals.setToolTipText("About how long you'll sail, how far, and the XP including completion bonuses");
 		totals.setBorder(BorderFactory.createEmptyBorder(10, 0, 6, 0));
 		stops.add(left(totals));
 		if (o.getBoarding() != null)
@@ -615,7 +666,7 @@ class TravellingSailsmanPanel extends PluginPanel
 		for (int i = 0; i < Math.min(ROWS, legs.size()); i++)
 		{
 			stops.add(stop(i, legs.get(i), o));
-			stops.add(Box.createVerticalStrut(3));
+			stops.add(Box.createVerticalStrut(2));
 		}
 		if (legs.size() > ROWS)
 		{
@@ -623,19 +674,27 @@ class TravellingSailsmanPanel extends PluginPanel
 		}
 	}
 
-	/** Which tools the route takes, and which of them aren't with the player. */
+	/** The tools the route takes that aren't with the player, or all of them while we can't tell. */
 	private void tools(Route route, Guide guide)
 	{
-		Set<Tool> needed = Tool.neededFor(route.getLegs().stream().map(l -> l.getStop().getChart()).collect(Collectors.toSet()));
+		Set<Tool> needed = Tool.neededFor(route.chartList().collect(Collectors.toSet()));
 		if (needed.isEmpty())
 		{
 			return;
 		}
-		boolean missing = needed.stream().anyMatch(guide::lacks);
-		String list = needed.stream().map(t -> "<span style='color:" + (guide.lacks(t) ? "#ffb347" : guide.getInventory() == null ? "white" : "#37f046") + "'>"
-			+ t.getLabel() + (guide.lacks(t) ? " (missing)" : "") + "</span>").collect(Collectors.joining(", "));
+		boolean unknown = guide.getInventory() == null;
+		String list = needed.stream().filter(t -> unknown || guide.lacks(t)).map(Tool::getLabel).collect(Collectors.joining(", "));
+		if (list.isEmpty())
+		{
+			return;
+		}
 		JLabel l = wrapping(WIDTH);
-		l.setText("<html>Bring: " + list + (missing ? "<br>Take what's missing from the cargo hold of your boat." : "") + "</html>");
+		l.setText("<html>" + (unknown ? "Bring: " : "Missing: ") + list + "</html>");
+		if (!unknown)
+		{
+			l.setForeground(NextStopOverlay.WARNING);
+			l.setToolTipText("Take them from the cargo hold of your boat");
+		}
 		l.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
 		stops.add(left(l));
 	}
@@ -646,46 +705,74 @@ class TravellingSailsmanPanel extends PluginPanel
 		Chart c = s.getChart();
 		JPanel p = new JPanel(new BorderLayout(6, 0));
 		p.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 3, 0, 0, i == 0 ? GOLD : c.getType().getColor()), BorderFactory.createEmptyBorder(4, 6, 4, 6)));
-		JLabel image = new JLabel();
-		image.setIcon(icon(c.getType(), image));
-		p.add(image, BorderLayout.WEST);
-		StringBuilder text = new StringBuilder("<html><span style='color:white'>").append(i + 1).append(". ").append(c.getName()).append("</span>");
-		text.append("<br>").append(c.describe());
-		if (o.isShowAnswers() && !c.getAnswer().isEmpty())
-		{
-			text.append("<br><span style='color:white'>Answer: ").append(c.getAnswer()).append("</span>");
-		}
-		text.append("<br>").append(Math.round(leg.getTiles())).append(" tiles");
-		String step = step(s);
-		if (step != null)
-		{
-			text.append(", ").append(step);
-		}
+		p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 3, 0, 0, i == 0 ? GOLD : s.color()), BorderFactory.createEmptyBorder(i == 0 ? 4 : 2, 6, i == 0 ? 4 : 2, 6)));
 		Drink drink = s.getKind() == Stop.Kind.CHART ? c.getDrink() : null;
-		if (drink != null)
+		String name = i + 1 + ". " + s.title();
+		JLabel image = new JLabel();
+		JLabel label;
+		if (i == 0)
 		{
-			text.append("<br><span style='color:#ffb347'>").append(drink.getWarning()).append("</span>");
+			image.setIcon(icon(s.icon(), image));
+			label = wrapping(STOP_WIDTH);
+			label.setText("<html><span style='color:white'>" + name + "</span><br>" + details(leg, drink, o.isShowAnswers()) + "</html>");
 		}
-		JLabel label = wrapping(STOP_WIDTH);
-		label.setText(text.append("</html>").toString());
-		p.add(label, BorderLayout.CENTER);
-		JLabel skip = small("x");
-		skip.setToolTipText("Skip this chart. Tick it again under Where to put it back");
-		skip.setVerticalAlignment(SwingConstants.TOP);
-		skip.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-		skip.addMouseListener(new MouseAdapter()
+		else
 		{
-			@Override
-			public void mousePressed(MouseEvent e)
+			// one line; the rest is in the tooltip
+			image.setIcon(smallIcon(s.icon()));
+			label = small(name + part(s));
+			label.setForeground(drink == null ? Color.WHITE : NextStopOverlay.WARNING);
+		}
+		p.add(image, BorderLayout.WEST);
+		p.add(label, BorderLayout.CENTER);
+		if (!s.isSwitch())
+		{
+			JLabel skip = small("x");
+			skip.setToolTipText("Skip this chart. Tick it again under Where to put it back");
+			skip.setVerticalAlignment(SwingConstants.TOP);
+			skip.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+			skip.addMouseListener(new MouseAdapter()
 			{
-				select(actions.selection().withChart(c, false, data));
-			}
-		});
-		p.add(skip, BorderLayout.EAST);
-		p.setToolTipText(o.getGuide().step(s, data, o.isShowAnswers()));
+				@Override
+				public void mousePressed(MouseEvent e)
+				{
+					select(actions.selection().withChart(c, false, data));
+				}
+			});
+			p.add(skip, BorderLayout.EAST);
+		}
+		// the step already has the answer
+		p.setToolTipText("<html>" + details(leg, drink, false) + "<br>" + o.getGuide().step(s, data, o.isShowAnswers()) + "</html>");
 		p.setAlignmentX(Component.LEFT_ALIGNMENT);
 		return p;
+	}
+
+	/** Where it is, how far, and what to watch out for. */
+	private static String details(Route.Leg leg, Drink drink, boolean showAnswer)
+	{
+		Stop s = leg.getStop();
+		Chart c = s.getChart();
+		String step = step(s);
+		return s.describe()
+			+ (showAnswer && !s.isSwitch() && !c.getAnswer().isEmpty() ? "<br><span style='color:white'>Answer: " + c.getAnswer() + "</span>" : "")
+			+ "<br>" + Math.round(leg.getTiles()) + " tiles" + (step == null ? "" : ", " + step)
+			+ (drink == null ? "" : "<br><span style='color:#ffb347'>" + drink.getWarning() + "</span>");
+	}
+
+	/** Tells the stops of a weather chart apart. A duck is only ever one stop in the list. */
+	private static String part(Stop s)
+	{
+		switch (s.getKind())
+		{
+			case COLLECT:
+				return " (1/3)";
+			case READING:
+				return " (2/3)";
+			case RETURN:
+				return " (3/3)";
+			default:
+				return "";
+		}
 	}
 
 	private static String step(Stop s)
@@ -702,6 +789,8 @@ class TravellingSailsmanPanel extends PluginPanel
 				return "release duck";
 			case DUCK_END:
 				return "meet duck";
+			case SWITCH:
+				return s.getSwap().getShipwright() == null ? "change boats" : "ask the shipwright for it";
 			default:
 				return s.getChart().onFoot() ? "on foot" : null;
 		}

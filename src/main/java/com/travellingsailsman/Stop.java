@@ -1,25 +1,67 @@
 package com.travellingsailsman;
 
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.AllArgsConstructor;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ItemID;
 
-/** One place to sail to. Weather charts take three stops, everything else takes one. */
+/** One place to sail to. Weather charts take three stops, everything else takes one. Changing boats is a stop too. */
 @Value
+@AllArgsConstructor
 class Stop
 {
 	enum Kind
 	{
-		CHART, DUCK, DUCK_END, COLLECT, READING, RETURN
+		CHART, DUCK, DUCK_END, COLLECT, READING, RETURN, SWITCH
 	}
 
+	/** Null when changing boats. */
 	Chart chart;
 	Kind kind;
 	/** Where to sail. */
 	WorldPoint target;
 	/** Where the boat is afterwards; the next leg starts here. */
 	WorldPoint end;
+	/** Only when changing boats, otherwise null. */
+	Swap swap;
+
+	Stop(Chart chart, Kind kind, WorldPoint target, WorldPoint end)
+	{
+		this(chart, kind, target, end, null);
+	}
+
+	static Stop change(Swap swap)
+	{
+		return new Stop(null, Kind.SWITCH, swap.getDock().getMooring(), swap.getDock().getMooring(), swap);
+	}
+
+	boolean isSwitch()
+	{
+		return kind == Kind.SWITCH;
+	}
+
+	String title()
+	{
+		return isSwitch() ? "Switch to your " + swap.name() : chart.getName();
+	}
+
+	String describe()
+	{
+		return isSwitch() ? "At " + swap.getDock().getName() : chart.describe();
+	}
+
+	Color color()
+	{
+		return isSwitch() ? Color.LIGHT_GRAY : chart.getType().getColor();
+	}
+
+	int icon()
+	{
+		return isSwitch() ? ItemID.AHOY_TOY_BOAT_REPAIRED : chart.getType().getIcon();
+	}
 
 	/** The drink at this stop moves the boat elsewhere. */
 	boolean isJump()
@@ -30,7 +72,7 @@ class Stop
 	/** This stop means leaving the boat at the target and walking to the chart. */
 	boolean isOnFoot()
 	{
-		return chart.onFoot() && kind != Kind.READING;
+		return !isSwitch() && chart.onFoot() && kind != Kind.READING;
 	}
 
 	/** Just a place at sea, without an object or NPC of its own. */

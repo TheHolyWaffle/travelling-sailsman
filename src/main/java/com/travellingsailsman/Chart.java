@@ -1,12 +1,15 @@
 package com.travellingsailsman;
 
+import lombok.EqualsAndHashCode;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
 /** One of the 358 sea charts. */
 @Value
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
 class Chart
 {
+	@EqualsAndHashCode.Include
 	int id;
 	String name;
 	ChartType type;

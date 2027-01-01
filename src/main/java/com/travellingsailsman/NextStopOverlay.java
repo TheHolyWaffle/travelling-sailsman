@@ -60,12 +60,12 @@ class NextStopOverlay extends OverlayPanel
 		if (boarding != null)
 		{
 			title(boarding);
-			line("Then", chart.getName());
+			line("Then", stop.title());
 		}
 		else
 		{
-			title(chart.getName());
-			text(chart.describe(), Color.LIGHT_GRAY);
+			title(stop.title());
+			text(stop.describe(), Color.LIGHT_GRAY);
 			text(plugin.step(stop), Color.WHITE);
 			String missing = plugin.missing(stop);
 			if (missing != null)
@@ -76,13 +76,13 @@ class NextStopOverlay extends OverlayPanel
 			{
 				text(chart.getDrink().getWarning(), WARNING);
 			}
-			if (chart.getMaxBoat() != null && plugin.isBoatTooBig(chart))
+			if (!stop.isSwitch() && chart.getMaxBoat() != null && plugin.isBoatTooBig(chart))
 			{
 				text("Easier with a " + chart.getMaxBoat().toString().toLowerCase(), WARNING);
 			}
 			line("Distance", Math.round(leg.getTiles()) + " tiles");
-			route.getLegs().stream().map(l -> l.getStop().getChart()).filter(c -> c != chart).findFirst()
-				.ifPresent(c -> line("Then", c.getName()));
+			route.getLegs().stream().skip(1).map(Route.Leg::getStop).filter(s -> stop.isSwitch() || s.getChart() != chart).findFirst()
+				.ifPresent(s -> line("Then", s.title()));
 		}
 		bar(progress);
 		line("Sailing left", Overview.time(route.tiles(), plugin.getSpeed()));

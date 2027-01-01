@@ -22,6 +22,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.Getter;
@@ -104,8 +105,14 @@ public class TravellingSailsmanPlugin extends Plugin
 	/** What the game says when charting works or doesn't. */
 	private static final Set<ChatMessageType> REACH_MESSAGES = Set.of(ChatMessageType.GAMEMESSAGE, ChatMessageType.SPAM, ChatMessageType.ENGINE,
 		ChatMessageType.MESBOX, ChatMessageType.DIALOG);
-	private static final int[] BOAT_PORTS = {VarbitID.SAILING_BOAT_1_PORT, VarbitID.SAILING_BOAT_2_PORT, VarbitID.SAILING_BOAT_3_PORT,
-		VarbitID.SAILING_BOAT_4_PORT, VarbitID.SAILING_BOAT_5_PORT};
+	private static final int BOAT_SLOTS = 5;
+	private static final int HAZARDS = Hazard.values().length;
+	/** Everything a chart, a shipwright or a drink can ask for. */
+	private static final Set<Quest> QUESTS = Stream.of(Arrays.stream(ChartType.values()).map(ChartType::getQuest),
+		Arrays.stream(Shipwright.values()).map(Shipwright::getQuest).filter(Objects::nonNull), Stream.of(Quest.LUNAR_DIPLOMACY))
+		.flatMap(q -> q).collect(Collectors.toCollection(() -> EnumSet.noneOf(Quest.class)));
+	/** Every boat slot has the same variables, this far apart. */
+	private static final int SLOT_SIZE = VarbitID.SAILING_BOAT_2_OWNED - VarbitID.SAILING_BOAT_1_OWNED;
 	/** Ending up this far from where the boat was expected calls for a new plan. */
 	private static final int LOST = 300;
 
@@ -161,6 +168,9 @@ public class TravellingSailsmanPlugin extends Plugin
 	private WorldPoint expected;
 	private WorldPoint drawnFrom;
 	private boolean aboard;
+	/** While the route has the player on another boat: the slot of their main one and of that one. Otherwise 0. */
+	private int home;
+	private int away;
 	private Chart station;
 	private Stop.Stage stationStage = Stop.Stage.NONE;
 	private Chart duck;
@@ -242,6 +252,8 @@ public class TravellingSailsmanPlugin extends Plugin
 			boat = null;
 			expected = null;
 			aboard = false;
+			home = 0;
+			away = 0;
 			station = null;
 			stationStage = Stop.Stage.NONE;
 			duck = null;
@@ -366,7 +378,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		if (warm)
 		{
 			// keep what is left of the current order, then add whatever step went missing, e.g. after losing a station
-			Set<Chart> charts = route.getLegs().stream().map(l -> l.getStop().getChart()).filter(c -> filter.check(c, p) == null).collect(Collectors.toCollection(LinkedHashSet::new));
+			Set<Chart> charts = route.chartList().filter(c -> filter.check(c, p) == null).collect(Collectors.toCollection(LinkedHashSet::new));
 			Set<Stop> wanted = charts.stream().flatMap(c -> Stop.of(c, stage(c), p).stream()).collect(Collectors.toCollection(LinkedHashSet::new));
 			route.getLegs().stream().map(Route.Leg::getStop).filter(wanted::remove).forEach(stops::add);
 			boolean complete = wanted.isEmpty();
@@ -403,8 +415,8 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			// the worker made the planner in its first task, so it is there by now
 			RoutePlanner planner = this.planner;
-			List<Stop> order = planner.order(start, stops, p.getUnsafe(), drinks, carry, warm, warm ? REPLAN_MILLIS : PLAN_MILLIS, () -> id != generation.get());
-			Route planned = planner.build(start, order, p.getUnsafe());
+			List<Stop> order = planner.order(start, stops, p, drinks, carry, warm, warm ? REPLAN_MILLIS : PLAN_MILLIS, () -> id != generation.get());
+			Route planned = planner.build(start, order, p);
 			clientThread.invoke(() ->
 			{
 				if (id == generation.get())
@@ -478,9 +490,27 @@ public class TravellingSailsmanPlugin extends Plugin
 		boolean changed = false;
 		boolean inOrder = true;
 		boolean broken = false;
+		// whether the stops we are at belong to a trip with another boat that isn't over
+		boolean trip = player.getAway() != null;
 		for (Route.Leg leg : route.getLegs())
 		{
 			Stop s = leg.getStop();
+			if (s.isSwitch())
+			{
+				boolean boarded = !s.getSwap().isBack() && player.getAway() != null && player.getAway().getSlot() == s.getSwap().getBoat().getSlot();
+				boolean needed = s.getSwap().isBack() ? trip : !boarded && hasCharts(leg, skipped);
+				trip = !s.getSwap().isBack() && (needed || boarded);
+				if (needed)
+				{
+					left.add(leg);
+				}
+				else
+				{
+					changed = true;
+					inOrder &= left.isEmpty();
+				}
+				continue;
+			}
 			boolean done = player.getCompleted().contains(s.getChart().getId());
 			boolean drop = done || skipped.contains(s.getChart().getId());
 			List<Stop> steps = drop ? Collections.emptyList() : Stop.of(s.getChart(), stage(s.getChart()), player);
@@ -503,9 +533,11 @@ public class TravellingSailsmanPlugin extends Plugin
 			// a step that isn't finished but no longer fits, such as a changed drink destination
 			broken |= !drop && s.getKind() != Stop.Kind.DUCK && s.getKind() != Stop.Kind.COLLECT && s.getKind() != Stop.Kind.READING;
 		}
+		Route rest = new Route(Collections.unmodifiableList(left));
 		// a lost station has to be collected again
 		Set<Stop> have = left.stream().map(Route.Leg::getStop).collect(Collectors.toSet());
-		broken |= left.stream().map(l -> l.getStop().getChart()).distinct().anyMatch(c -> !have.containsAll(Stop.of(c, stage(c), player)));
+		broken |= rest.chartList().anyMatch(c -> !have.containsAll(Stop.of(c, stage(c), player)));
+		broken |= !hasBoats(rest);
 		if (!changed && !broken)
 		{
 			return;
@@ -515,7 +547,7 @@ public class TravellingSailsmanPlugin extends Plugin
 			message = "Route finished!";
 			finishedAt = System.nanoTime();
 		}
-		setRoute(new Route(Collections.unmodifiableList(left)));
+		setRoute(rest);
 		if (broken || !inOrder && config.autoReplan())
 		{
 			plan(true);
@@ -523,9 +555,46 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		if (!inOrder)
 		{
-			relay(planner -> planner.build(start(), left.stream().map(Route.Leg::getStop).collect(Collectors.toList()), player.getUnsafe()));
+			relay(planner -> planner.build(start(), left.stream().map(Route.Leg::getStop).collect(Collectors.toList()), player));
 		}
 		drawnFrom = null;
+	}
+
+	private static boolean isOutward(Stop s)
+	{
+		return s.isSwitch() && !s.getSwap().isBack();
+	}
+
+	/** Whether there is still something to chart on the trip that starts with this change of boats. */
+	private boolean hasCharts(Route.Leg change, Set<Integer> skipped)
+	{
+		List<Route.Leg> legs = route.getLegs();
+		return legs.subList(legs.indexOf(change) + 1, legs.size()).stream().map(Route.Leg::getStop).takeWhile(s -> !s.isSwitch())
+			.anyMatch(s -> !player.getCompleted().contains(s.getChart().getId()) && !skipped.contains(s.getChart().getId()));
+	}
+
+	/** Whether the player gets every boat the route needs: not when they left one too early, or when one was moved or lost. */
+	private boolean hasBoats(Route route)
+	{
+		boolean trip = player.getAway() != null;
+		for (Route.Leg leg : route.getLegs())
+		{
+			Stop s = leg.getStop();
+			if (s.isSwitch())
+			{
+				Boat boat = s.getSwap().getBoat();
+				trip = isOutward(s);
+				if (trip && player.getSpares().stream().noneMatch(b -> b.getSlot() == boat.getSlot() && b.getPort() == boat.getPort()))
+				{
+					return false;
+				}
+			}
+			else if (!trip && player.isTooBig(s.getChart()))
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Redraws the course from where the boat is now. */
@@ -579,7 +648,8 @@ public class TravellingSailsmanPlugin extends Plugin
 		WorldPoint target = route.next().getStop().getTarget();
 		if (config.hintArrow())
 		{
-			client.setHintArrow(dock != null && boardingHint() != null ? dock.getGangplank() : target);
+			Stop next = route.next().getStop();
+			client.setHintArrow(dock != null && boardingHint() != null ? dock.getGangplank() : next.isSwitch() && mooredFor(next) ? next.getSwap().getSpot() : target);
 			arrow = true;
 		}
 		else if (arrow)
@@ -624,7 +694,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		Stop next = route.next().getStop();
 		if (mooredFor(next))
 		{
-			return next.getChart().getLocation();
+			return next.isSwitch() ? next.getSwap().getSpot() : next.getChart().getLocation();
 		}
 		return dock == null ? null : dock.getGangplank();
 	}
@@ -632,6 +702,10 @@ public class TravellingSailsmanPlugin extends Plugin
 	/** Whether the boat already lies where the walk to this stop starts. */
 	private boolean mooredFor(Stop stop)
 	{
+		if (stop.isSwitch())
+		{
+			return stop.getSwap().getDock().equals(dock);
+		}
 		return stop.isOnFoot() && boat != null && boat.distanceTo2D(stop.getTarget()) < 30;
 	}
 
@@ -704,7 +778,8 @@ public class TravellingSailsmanPlugin extends Plugin
 	boolean isBoatTooBig(Chart chart)
 	{
 		PlayerState p = player;
-		return p != null && p.getBoat() != null && p.getBoat().compareTo(chart.getMaxBoat()) > 0;
+		BoatSize size = p == null ? null : p.boatNow();
+		return size != null && size.compareTo(chart.getMaxBoat()) > 0;
 	}
 
 	// ---- game state ----
@@ -716,9 +791,12 @@ public class TravellingSailsmanPlugin extends Plugin
 			return;
 		}
 		dirty = false;
-		int gear = readGear();
+		recordGear();
+		trackBoats();
+		int main = home != 0 ? home : lastBoarded();
+		int gear = savedGear(main);
 		boolean known = gear >= 0;
-		int unsafe = known ? gear & 31 : 31;
+		int unsafe = unsafe(gear);
 		TravellingSailsmanConfig.Gear[] manual = {config.ice(), config.crystal(), config.fetid(), config.kelp(), config.storm()};
 		boolean allManual = true;
 		for (Hazard h : Hazard.values())
@@ -727,15 +805,9 @@ public class TravellingSailsmanPlugin extends Plugin
 			allManual &= g != TravellingSailsmanConfig.Gear.AUTO;
 			unsafe = g == TravellingSailsmanConfig.Gear.YES ? unsafe & ~h.bit() : g == TravellingSailsmanConfig.Gear.NO ? unsafe | h.bit() : unsafe;
 		}
-		BoatSize size = config.boat() != TravellingSailsmanConfig.Boat.AUTO ? BoatSize.valueOf(config.boat().name()) : known ? BoatSize.of(gear >> 5) : null;
-		Set<Quest> finished = EnumSet.noneOf(Quest.class);
-		for (Quest q : new Quest[]{Quest.PANDEMONIUM, Quest.PRYING_TIMES, Quest.CURRENT_AFFAIRS, Quest.RECIPE_FOR_DISASTER__PIRATE_PETE, Quest.LUNAR_DIPLOMACY})
-		{
-			if (q.getState(client) == QuestState.FINISHED)
-			{
-				finished.add(q);
-			}
-		}
+		BoatSize size = config.boat() != TravellingSailsmanConfig.Boat.AUTO ? BoatSize.valueOf(config.boat().name()) : known ? BoatSize.of(gear >> HAZARDS) : null;
+		Set<Quest> finished = QUESTS.stream().filter(q -> q.getState(client) == QuestState.FINISHED).collect(Collectors.toSet());
+		List<Boat> spares = spares(main, size);
 		Set<Integer> completed = data.getCharts().stream().filter(c -> client.getVarbitValue(c.getVarbit()) != 0).map(Chart::getId).collect(Collectors.toSet());
 		player = PlayerState.builder()
 			.level(client.getRealSkillLevel(Skill.SAILING))
@@ -745,24 +817,64 @@ public class TravellingSailsmanPlugin extends Plugin
 			.unsafe(unsafe)
 			.boat(size)
 			.gearKnown(known || allManual)
+			.spares(spares)
+			.away(swapped() ? spares.stream().filter(b -> b.getSlot() == away).findFirst().orElse(null) : null)
+			.slot(main)
+			.dock(main == 0 ? null : data.getDocks().get(slot(VarbitID.SAILING_BOAT_1_PORT, main)))
 			.build();
 		if (duck != null && completed.contains(duck.getId()))
 		{
 			duck = null;
 		}
+		logBoats();
 		int base = client.getVarbitValue(VarbitID.SAILING_SIDEPANEL_BOAT_BASESPEED);
 		speed = base >= 64 ? base / 128.0 : speed;
 	}
 
-	/** Missing gear in the low five bits and the boat type above them, or -1 if never seen. Remembered between trips. */
-	private int readGear()
+	private String loggedBoats;
+
+	/** Records which boats the player has and where, to check against the game. */
+	private void logBoats()
 	{
+		if (!log.isDebugEnabled())
+		{
+			return;
+		}
+		StringBuilder s = new StringBuilder();
+		for (int i = 1; i <= BOAT_SLOTS; i++)
+		{
+			if (slot(VarbitID.SAILING_BOAT_1_OWNED, i) != 0)
+			{
+				s.append(" [").append(i).append(": type ").append(slot(VarbitID.SAILING_BOAT_1_TYPE, i))
+					.append(" port ").append(slot(VarbitID.SAILING_BOAT_1_PORT, i)).append("]");
+			}
+		}
+		String boats = s.toString();
+		if (!boats.equals(loggedBoats))
+		{
+			loggedBoats = boats;
+			log.debug("Boats: last {}, main {}, away {}{}", lastBoarded(), home, away, boats);
+		}
+	}
+
+	/** Remembers the gear of the boat the player is on: missing gear in the low bits and the boat type above them. */
+	private void recordGear()
+	{
+		String old = configManager.getRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY);
+		if (old != null)
+		{
+			// from before gear was kept for every boat
+			if (savedGear(lastBoarded()) < 0)
+			{
+				configManager.setRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY + lastBoarded(), old);
+			}
+			configManager.unsetRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY);
+		}
 		if (client.getVarbitValue(VarbitID.SAILING_BOARDED_BOAT) == 0)
 		{
-			String saved = configManager.getRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY);
-			return saved == null ? -1 : Integer.parseInt(saved);
+			return;
 		}
-		int gear = client.getVarbitValue(VarbitID.SAILING_BOARDED_BOAT_TYPE) << 5;
+		int gear = client.getVarbitValue(VarbitID.SAILING_BOARDED_BOAT_TYPE) << HAZARDS;
 		for (Hazard h : Hazard.values())
 		{
 			if (client.getVarbitValue(h.getVarbit()) <= 0)
@@ -770,8 +882,80 @@ public class TravellingSailsmanPlugin extends Plugin
 				gear |= h.bit();
 			}
 		}
-		configManager.setRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY, String.valueOf(gear));
-		return gear;
+		configManager.setRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY + lastBoarded(), String.valueOf(gear));
+	}
+
+	/** What was remembered about the boat in this slot, or -1 if it was never seen. */
+	private int savedGear(int slot)
+	{
+		String saved = configManager.getRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY + slot);
+		return saved == null ? -1 : Integer.parseInt(saved);
+	}
+
+	private static int unsafe(int gear)
+	{
+		return gear < 0 ? Hazard.ALL : gear & Hazard.ALL;
+	}
+
+	/** Slot of the boat the player used last, counted from 1; 0 when there is none. */
+	private int lastBoarded()
+	{
+		int last = client.getVarbitValue(VarbitID.SAILING_LAST_PERSONAL_BOAT_BOARDED);
+		return last > BOAT_SLOTS ? 0 : last;
+	}
+
+	/** @param variable the one of the first slot */
+	private int slot(int variable, int slot)
+	{
+		return client.getVarbitValue(variable + (slot - 1) * SLOT_SIZE);
+	}
+
+	/** Notices that the player changed boats, as the route asked or on their own. */
+	private void trackBoats()
+	{
+		int last = lastBoarded();
+		if (last == away || last == home)
+		{
+			return;
+		}
+		home = 0;
+		away = 0;
+		for (Route.Leg leg : route.getLegs())
+		{
+			Stop s = leg.getStop();
+			if (isOutward(s) && s.getSwap().getBoat().getSlot() == last)
+			{
+				home = s.getSwap().getFrom();
+				away = last;
+				return;
+			}
+		}
+	}
+
+	/** The player is out with another boat, and it still floats. */
+	private boolean swapped()
+	{
+		return away != 0 && lastBoarded() == away && (client.getVarbitValue(VarbitID.SAILING_BOARDED_BOAT) != 0
+			|| data.getDocks().containsKey(slot(VarbitID.SAILING_BOAT_1_PORT, away)));
+	}
+
+	/** The player's other boats that are smaller than this one. */
+	private List<Boat> spares(int main, BoatSize size)
+	{
+		if (main == 0 || size == null)
+		{
+			return List.of();
+		}
+		List<Boat> spares = new ArrayList<>();
+		for (int i = 1; i <= BOAT_SLOTS; i++)
+		{
+			BoatSize other = BoatSize.of(slot(VarbitID.SAILING_BOAT_1_TYPE, i));
+			if (i != main && slot(VarbitID.SAILING_BOAT_1_OWNED, i) != 0 && other != null && other.compareTo(size) < 0)
+			{
+				spares.add(new Boat(i, other, slot(VarbitID.SAILING_BOAT_1_PORT, i), unsafe(savedGear(i))));
+			}
+		}
+		return spares;
 	}
 
 	private WorldPoint locateBoat()
@@ -822,8 +1006,9 @@ public class TravellingSailsmanPlugin extends Plugin
 	/** The mooring of the boat the player used last, or null when it isn't docked. */
 	private Dock docked()
 	{
-		int last = client.getVarbitValue(VarbitID.SAILING_LAST_PERSONAL_BOAT_BOARDED) - 1;
-		return last < 0 || last >= BOAT_PORTS.length ? null : data.getDocks().get(client.getVarbitValue(BOAT_PORTS[last]));
+		// after losing the other boat, the main one is what's left
+		int slot = home != 0 && !swapped() ? home : lastBoarded();
+		return slot == 0 ? null : data.getDocks().get(slot(VarbitID.SAILING_BOAT_1_PORT, slot));
 	}
 
 	private String boardingHint()
@@ -903,9 +1088,18 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			WorldPoint from = boat;
 			Route current = route;
+			int unsafe = player.unsafeNow();
+			// after a stop the line starts somewhere else
+			Route trimmed = drawnFrom == null ? null : planner.trim(from, current, unsafe);
 			drawnFrom = from;
-			int unsafe = player.getUnsafe();
-			relay(p -> p.from(from, current, unsafe));
+			if (trimmed != null)
+			{
+				setRoute(trimmed);
+			}
+			else
+			{
+				relay(p -> p.from(from, current, unsafe));
+			}
 		}
 		steer();
 		walk();
@@ -939,7 +1133,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		Stop next = route.next().getStop();
 		// once taken from the crate, a bottle can be drunk anywhere
-		return next.getChart().getType() == ChartType.DRINK_CRATE || inReach(next) ? data.itemsFor(next) : Set.of();
+		return !next.isSwitch() && (next.getChart().getType() == ChartType.DRINK_CRATE || inReach(next)) ? data.itemsFor(next) : Set.of();
 	}
 
 	/** Whether this stop can be done from here, just like the highlight around it shows. */
@@ -961,7 +1155,15 @@ public class TravellingSailsmanPlugin extends Plugin
 	{
 		int id = e.getVarbitId();
 		dirty |= data.getByVarbit().containsKey(id) || id == VarbitID.SAILING_BOARDED_BOAT || id == VarbitID.SAILING_BOARDED_BOAT_TYPE
+			|| id == VarbitID.SAILING_LAST_PERSONAL_BOAT_BOARDED || isBoatSlot(id)
 			|| id == VarbitID.SAILING_SIDEPANEL_BOAT_BASESPEED || Arrays.stream(Hazard.values()).anyMatch(h -> h.getVarbit() == id);
+	}
+
+	/** Whether a boat was bought, sold, moved or lost. */
+	private static boolean isBoatSlot(int varbit)
+	{
+		int offset = varbit - VarbitID.SAILING_BOAT_1_OWNED;
+		return offset >= 0 && offset < BOAT_SLOTS * SLOT_SIZE && offset % SLOT_SIZE <= VarbitID.SAILING_BOAT_1_PORT - VarbitID.SAILING_BOAT_1_OWNED;
 	}
 
 	@Subscribe
@@ -973,7 +1175,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	@Subscribe
 	public void onConfigChanged(ConfigChanged e)
 	{
-		if (TravellingSailsmanConfig.GROUP.equals(e.getGroup()) && !GEAR_KEY.equals(e.getKey()) && !STATION_KEY.equals(e.getKey()))
+		if (TravellingSailsmanConfig.GROUP.equals(e.getGroup()) && !e.getKey().startsWith(GEAR_KEY) && !STATION_KEY.equals(e.getKey()))
 		{
 			clientThread.invoke(() ->
 			{
@@ -1000,6 +1202,8 @@ public class TravellingSailsmanPlugin extends Plugin
 		player = null;
 		boat = null;
 		expected = null;
+		home = 0;
+		away = 0;
 		station = null;
 		stationStage = Stop.Stage.NONE;
 		duck = null;
@@ -1238,7 +1442,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	private void publish()
 	{
 		Filter filter = filter();
-		Set<Integer> onRoute = route.getLegs().stream().map(l -> l.getStop().getChart().getId()).collect(Collectors.toSet());
+		Set<Integer> onRoute = route.chartList().map(Chart::getId).collect(Collectors.toSet());
 		boolean outdated = !route.isEmpty() && player != null
 			&& data.getCharts().stream().anyMatch(c -> (filter.check(c, player) == null) != onRoute.contains(c.getId()));
 		Overview.Status status = player == null ? Overview.Status.LOGGED_OUT : planning ? Overview.Status.PLANNING

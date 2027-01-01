@@ -34,6 +34,10 @@ class Guide
 	/** What is missing for this stop, or null. */
 	String missing(Stop stop, ChartData data)
 	{
+		if (stop.isSwitch())
+		{
+			return null;
+		}
 		Tool tool = Tool.of(stop.getChart().getType());
 		if (stop.getKind() == Stop.Kind.DUCK_END || !lacks(tool) || hasBottle(stop, data))
 		{
@@ -52,6 +56,8 @@ class Guide
 		Chart c = stop.getChart();
 		switch (stop.getKind())
 		{
+			case SWITCH:
+				return stop.getSwap().step();
 			case COLLECT:
 				return "Step 1 of 3: " + (c.onFoot() ? "dock, walk to the Meaty Aura Logist" : "talk to the Meaty Aura Logist") + " and offer to help";
 			case READING:

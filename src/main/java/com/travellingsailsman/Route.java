@@ -1,7 +1,9 @@
 package com.travellingsailsman;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
@@ -32,13 +34,27 @@ class Route
 		return legs.isEmpty() ? null : legs.get(0);
 	}
 
+	/** The same route with another first leg. */
+	Route withNext(Leg leg)
+	{
+		List<Leg> changed = new ArrayList<>(legs);
+		changed.set(0, leg);
+		return new Route(Collections.unmodifiableList(changed));
+	}
+
 	double tiles()
 	{
 		return legs.stream().mapToDouble(Leg::getTiles).sum();
 	}
 
+	/** Every chart on the route once, in order. */
+	Stream<Chart> chartList()
+	{
+		return legs.stream().map(Leg::getStop).filter(s -> !s.isSwitch()).map(Stop::getChart).distinct();
+	}
+
 	long charts()
 	{
-		return legs.stream().map(l -> l.getStop().getChart()).distinct().count();
+		return chartList().count();
 	}
 }

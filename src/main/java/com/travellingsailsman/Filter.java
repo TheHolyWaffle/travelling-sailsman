@@ -92,11 +92,15 @@ class Filter
 		{
 			return Reason.QUEST;
 		}
+		if (p.needsSpare(c))
+		{
+			return null;
+		}
 		if (c.getHazard() != null && (p.getUnsafe() & c.getHazard().bit()) != 0)
 		{
 			return Reason.GEAR;
 		}
-		if (c.isBoatRequired() && p.getBoat() != null && p.getBoat().compareTo(c.getMaxBoat()) > 0)
+		if (p.isTooBig(c))
 		{
 			return Reason.BOAT;
 		}
@@ -148,11 +152,15 @@ class Filter
 		{
 			needs.add("the quest " + Quest.TROUBLED_TORTUGANS.getName() + " started");
 		}
+		if (p.needsSpare(c))
+		{
+			return needs;
+		}
 		if (p.isGearKnown() && c.getHazard() != null && (p.getUnsafe() & c.getHazard().bit()) != 0)
 		{
 			needs.add(c.getHazard().getGear() + " on your boat");
 		}
-		if (c.isBoatRequired() && p.getBoat() != null && p.getBoat().compareTo(c.getMaxBoat()) > 0)
+		if (p.isTooBig(c))
 		{
 			needs.add("a smaller boat");
 		}

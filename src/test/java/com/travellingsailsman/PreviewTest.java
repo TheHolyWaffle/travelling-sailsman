@@ -157,6 +157,12 @@ public class PreviewTest
 		render(Overview.of(Overview.Status.READY, TestWorld.maxed().unsafe(31).gearKnown(false).boat(null).build(), mixed, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), notNorth, "panel-unseen");
 		PlayerState novice = TestWorld.maxed().level(30).finished(java.util.EnumSet.of(net.runelite.api.Quest.PANDEMONIUM)).conchAccess(false).unsafe(31).build();
 		render(Overview.of(Overview.Status.READY, novice, TestWorld.everything().build(), TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), Set.of(), "panel-locked");
+		PlayerState skiff = TestWorld.maxed().boat(BoatSize.SKIFF).slot(2).dock(TestWorld.DATA.getDocks().get(1)).spare(new Boat(1, BoatSize.RAFT, Boat.CAPSIZED, Hazard.ALL)).build();
+		Set<String> raftSeas = none.stream().filter(x -> !Set.of("Grandroot Bay", "Kannski Tides").contains(x)).collect(Collectors.toSet());
+		Filter raftTrip = TestWorld.everything().excludedRegions(raftSeas).build();
+		RoutePlanner planner = new RoutePlanner(TestWorld.MAP, TestWorld.DATA);
+		List<Stop> order = planner.order(PlayerState.PORT_SARIM, TestWorld.stops(skiff, c -> raftTrip.check(c, skiff) == null), skiff, DrinkPolicy.SHORTCUT, true, false, 300, () -> false);
+		render(Overview.of(Overview.Status.FOLLOWING, skiff, raftTrip, TestWorld.DATA, planner.build(PlayerState.PORT_SARIM, order, skiff), 2.5, false, null, null, TestWorld.GUIDE, true), raftSeas, "panel-switch");
 		render(Overview.of(Overview.Status.LOGGED_OUT, null, f, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), Set.of(), "panel-logged-out");
 	}
 
