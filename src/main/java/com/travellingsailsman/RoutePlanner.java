@@ -37,6 +37,7 @@ import net.runelite.api.coords.WorldPoint;
  */
 class RoutePlanner
 {
+	private static final int THREADS = 3;
 	/** Having a shipwright bring a docked boat over costs money, so it has to save this many tiles. */
 	private static final int FEE = 300;
 	/** For how many different boats distances are kept. */
@@ -491,10 +492,10 @@ class RoutePlanner
 		return placeIndex.get(map.nearest(p));
 	}
 
-	/** Uses at most half of the processor so the game stays smooth. */
+	/** Uses only a few threads so the game stays smooth. */
 	private static void parallel(int n, IntConsumer task, BooleanSupplier cancelled)
 	{
-		int threads = Math.min(n, Math.max(1, Math.min(6, Runtime.getRuntime().availableProcessors() / 2)));
+		int threads = Math.min(n, THREADS);
 		if (threads <= 1)
 		{
 			for (int i = 0; i < n && !cancelled.getAsBoolean(); i++)
