@@ -1098,18 +1098,37 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 	}
 
+	/** Null when nothing was remembered for this character. */
+	private String recall(String key)
+	{
+		return configManager.getRSProfileConfiguration(TravellingSailsmanConfig.GROUP, key);
+	}
+
+	/** @param value null to forget it */
+	private void remember(String key, Object value)
+	{
+		if (value == null)
+		{
+			configManager.unsetRSProfileConfiguration(TravellingSailsmanConfig.GROUP, key);
+		}
+		else
+		{
+			configManager.setRSProfileConfiguration(TravellingSailsmanConfig.GROUP, key, value);
+		}
+	}
+
 	/** Remembers the gear of the boat the player is on: missing gear in the low bits and the boat type above them. */
 	private void recordGear()
 	{
-		String old = configManager.getRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY);
+		String old = recall(GEAR_KEY);
 		if (old != null)
 		{
 			// from before gear was kept for every boat
 			if (savedGear(lastBoarded()) < 0)
 			{
-				configManager.setRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY + lastBoarded(), old);
+				remember(GEAR_KEY + lastBoarded(), old);
 			}
-			configManager.unsetRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY);
+			remember(GEAR_KEY, null);
 		}
 		if (client.getVarbitValue(VarbitID.SAILING_BOARDED_BOAT) == 0)
 		{
@@ -1123,13 +1142,13 @@ public class TravellingSailsmanPlugin extends Plugin
 				gear |= h.bit();
 			}
 		}
-		configManager.setRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY + lastBoarded(), String.valueOf(gear));
+		remember(GEAR_KEY + lastBoarded(), gear);
 	}
 
 	/** What was remembered about the boat in this slot, or -1 if it was never seen. */
 	private int savedGear(int slot)
 	{
-		String saved = configManager.getRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY + slot);
+		String saved = recall(GEAR_KEY + slot);
 		return saved == null ? -1 : Integer.parseInt(saved);
 	}
 
@@ -1568,14 +1587,7 @@ public class TravellingSailsmanPlugin extends Plugin
 			}
 		}
 		stationStage = stage;
-		if (station == null)
-		{
-			configManager.unsetRSProfileConfiguration(TravellingSailsmanConfig.GROUP, STATION_KEY);
-		}
-		else
-		{
-			configManager.setRSProfileConfiguration(TravellingSailsmanConfig.GROUP, STATION_KEY, station.getId());
-		}
+		remember(STATION_KEY, station == null ? null : station.getId());
 		dirty = true;
 	}
 
@@ -1590,7 +1602,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	/** A station can stay in the inventory between sessions; its chart is remembered in the profile. */
 	private void restoreStation()
 	{
-		String saved = configManager.getRSProfileConfiguration(TravellingSailsmanConfig.GROUP, STATION_KEY);
+		String saved = recall(STATION_KEY);
 		Stop.Stage stage = stationStage(client.getItemContainer(InventoryID.INV));
 		station = saved == null ? null : data.getChart(Integer.parseInt(saved));
 		if (station != null)
