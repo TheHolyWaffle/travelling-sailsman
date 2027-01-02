@@ -1,6 +1,5 @@
 package com.travellingsailsman;
 
-import com.google.common.primitives.Doubles;
 import java.awt.Graphics2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.PathIterator;
@@ -579,7 +578,7 @@ class SeaLayer
 		if (z[a] >= sea && z[b] >= sea && z[c] >= sea
 			// seen from behind
 			|| (px[b] - px[a]) * (py[c] - py[a]) - (py[b] - py[a]) * (px[c] - px[a]) >= 0
-			|| !hasLine(Doubles.min(px[a], px[b], px[c]), Doubles.min(py[a], py[b], py[c]), Doubles.max(px[a], px[b], px[c]), Doubles.max(py[a], py[b], py[c])))
+			|| !hasLine(min(px[a], px[b], px[c]), min(py[a], py[b], py[c]), max(px[a], px[b], px[c]), max(py[a], py[b], py[c])))
 		{
 			return;
 		}
@@ -618,10 +617,21 @@ class SeaLayer
 		}
 	}
 
+	/** Like those of Guava, but they don't make an array, which adds up to megabytes per frame. */
+	private static double min(double a, double b, double c)
+	{
+		return Math.min(a, Math.min(b, c));
+	}
+
+	private static double max(double a, double b, double c)
+	{
+		return Math.max(a, Math.max(b, c));
+	}
+
 	private void erase(double ax, double ay, double bx, double by, double cx, double cy)
 	{
-		int from = Math.max(0, (int) Math.ceil(Doubles.min(ay, by, cy) - 0.5));
-		int to = Math.min(height - 1, (int) Math.ceil(Doubles.max(ay, by, cy) - 0.5) - 1);
+		int from = Math.max(0, (int) Math.ceil(min(ay, by, cy) - 0.5));
+		int to = Math.min(height - 1, (int) Math.ceil(max(ay, by, cy) - 0.5) - 1);
 		for (int row = from; row <= to; row++)
 		{
 			if (last[row / CELL] < 0)
