@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.IntStream;
 import net.runelite.api.IndexDataBase;
 import net.runelite.api.gameval.ObjectID;
 import org.junit.Before;
@@ -20,7 +21,7 @@ import org.junit.Test;
 public class GameMapTest
 {
 	private static final int LAND = 1, SEA = 2, FETID = 3;
-	private static final int ROCK = 100, SEAWEED = 101, STRANGE = 102;
+	private static final int ROCK = 100, SEAWEED = 101, STRANGE = 102, ARCH = 103;
 	/** Of the region that isn't just sea. */
 	private static final int HERE = 20 << 8 | 40;
 	private static final int X = 20 * 64, Y = 40 * 64;
@@ -85,6 +86,7 @@ public class GameMapTest
 			ROCK, bytes(2, 'R', 'o', 'c', 'k', 0, 1, 1, 0, 9, 10, 14, 2, 15, 3, 40, 1, 0, 1, 0, 2, 249, 1, 0, 0, 0, 7, 0, 0, 0, 1, 0),
 			SEAWEED, bytes(17, 24, 0, 5, 0),
 			STRANGE, bytes(201, 17, 1, 2, 3, 0),
+			ARCH, bytes(74, 27, 0),
 			ObjectID.SAILING_FETID_POOL_2X2, bytes(14, 2, 15, 2, 17, 0));
 		when(config.getFileIds(anyInt())).thenReturn(new int[]{LAND, SEA, FETID});
 		when(config.loadData(anyInt(), anyInt())).thenAnswer(i -> (i.<Integer>getArgument(0) == 4 ? overlays : objects).get(i.<Integer>getArgument(1)));
@@ -96,7 +98,7 @@ public class GameMapTest
 				regions.put(x << 8 | y, sea);
 			}
 		}
-		when(maps.getFileIds(anyInt())).thenAnswer(i -> regions.containsKey(i.<Integer>getArgument(0)) ? new int[]{0, 1} : null);
+		when(maps.getFileIds(anyInt())).thenAnswer(i -> regions.containsKey(i.<Integer>getArgument(0)) ? IntStream.range(0, regions.get(i.<Integer>getArgument(0)).length).toArray() : null);
 		when(maps.loadData(anyInt(), anyInt())).thenAnswer(i -> regions.get(i.<Integer>getArgument(0))[i.<Integer>getArgument(1)]);
 	}
 
@@ -162,7 +164,7 @@ public class GameMapTest
 	{
 		regions.put(HERE, new byte[][]{ground(new int[]{30, 30, 1, 51}), objects(
 			new int[]{ROCK, 10, 10, 0, 10, 0}, new int[]{ROCK, 20, 10, 0, 10, 1}, new int[]{ROCK, 30, 30, 0, 10, 0}, new int[]{ROCK, 40, 10, 0, 22, 0}, new int[]{ROCK, 50, 10, 1, 10, 0},
-			new int[]{SEAWEED, 10, 20, 0, 10, 0}, new int[]{STRANGE, 20, 20, 0, 10, 0},
+			new int[]{SEAWEED, 10, 20, 0, 10, 0}, new int[]{STRANGE, 20, 20, 0, 10, 0}, new int[]{ARCH, 30, 20, 0, 10, 0},
 			new int[]{ObjectID.SAILING_FETID_POOL_2X2, 40, 40, 0, 10, 0})});
 		Water water = read();
 		assertFalse(water.isOpen(X + 11, Y + 12));
@@ -174,6 +176,7 @@ public class GameMapTest
 		assertTrue("under a bridge that is one level up", water.isOpen(X + 30, Y + 30));
 		assertTrue(water.isOpen(X + 10, Y + 20));
 		assertTrue("something from a later version of the game", water.isOpen(X + 20, Y + 20));
+		assertTrue("hollow", water.isOpen(X + 30, Y + 20));
 		// in the way of a boat, but there is water
 		assertFalse(water.isOpen(X + 41, Y + 41));
 		assertEquals(1, water.kind(X + 41, Y + 41));
@@ -192,11 +195,19 @@ public class GameMapTest
 	}
 
 	@Test
+	public void readsARegionWithoutObjects()
+	{
+		regions.put(HERE, new byte[][]{ground()});
+		assertTrue(read().isOpen(X, Y));
+	}
+
+	@Test(timeout = 20_000)
 	public void readsABitAtATime()
 	{
 		GameMap map = new GameMap(config, maps);
 		int times = 1;
-		while (!map.read(1))
+		// even when there is no time at all
+		while (!map.read(0))
 		{
 			times++;
 		}

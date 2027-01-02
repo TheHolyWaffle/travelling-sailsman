@@ -267,7 +267,7 @@ class RoutePlanner
 		return best;
 	}
 
-	/** Every dock where the player can get this boat. There is always one, because anyone can dock at the first shipwrights. */
+	/** Every dock where the player can get this boat. They can release one from a bottle by themselves. There is always one, because anyone can dock at the first shipwrights. */
 	private List<Swap> swaps(Boat boat, PlayerState p)
 	{
 		List<Swap> swaps = new ArrayList<>();
@@ -276,7 +276,7 @@ class RoutePlanner
 			swaps.add(new Swap(docks.get(boat.getPort()), boat, p.getSlot(), null, false));
 		}
 		Shipwright.open(p).stream().filter(w -> w.getDock() != boat.getPort())
-			.forEach(w -> swaps.add(new Swap(docks.get(w.getDock()), boat, p.getSlot(), w, false)));
+			.forEach(w -> swaps.add(new Swap(docks.get(w.getDock()), boat, p.getSlot(), boat.getPort() == Boat.BOTTLED ? null : w, false)));
 		return swaps;
 	}
 

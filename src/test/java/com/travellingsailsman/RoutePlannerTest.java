@@ -304,7 +304,7 @@ public class RoutePlannerTest
 	@Test
 	public void fetchesTheRaftFromAShipwright()
 	{
-		for (int port : new int[]{Boat.LOST, Boat.CAPSIZED, Boat.BOTTLED})
+		for (int port : new int[]{Boat.LOST, Boat.CAPSIZED})
 		{
 			PlayerState p = skiffAnd(raft(port)).build();
 			Swap swap = switches(order(p, START, p::isTooBig)).get(0).getSwap();
@@ -313,6 +313,11 @@ public class RoutePlannerTest
 			PlayerState low = skiffAnd(raft(port)).level(9).build();
 			assertTrue(List.of("Port Sarim", "The Pandemonium").contains(switches(order(low, START, low::isTooBig)).get(0).getSwap().getDock().getName()));
 		}
+		// the shipwright has nothing to do with a bottle
+		PlayerState bottled = skiffAnd(raft(Boat.BOTTLED)).build();
+		Swap release = switches(order(bottled, START, bottled::isTooBig)).get(0).getSwap();
+		assertTrue(release.step(), release.step().endsWith(", release your raft from its bottle, then board it"));
+		assertEquals(release.getDock().getGangplank(), release.getSpot());
 		// docked on the other side of the world, a fee saves a lot of sailing with the raft
 		PlayerState far = skiffAnd(raft(1)).build();
 		List<Stop> route = order(far, START, far::isTooBig);

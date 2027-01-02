@@ -56,6 +56,7 @@ import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.events.PluginMessage;
 import net.runelite.client.events.RuneScapeProfileChanged;
@@ -1046,6 +1047,7 @@ public class PluginTest
 	@Test
 	public void keepsDrawingTheLineAfterPlanningAgain()
 	{
+		showCourse = true;
 		WorldPoint at = new WorldPoint(2634, 2882, 0);
 		only("Soul Bay");
 		sail(at);
@@ -1060,6 +1062,86 @@ public class PluginTest
 		tick();
 		WorldPoint from = plugin.getRoute().next().getPath().get(0);
 		assertTrue(from + "", from.distanceTo2D(away) < 6);
+		assertTrue("the line starts at the boat", line().off(x, y) < 2);
+	}
+
+	@Test
+	public void forgetsTheLineWhenItIsTurnedOff()
+	{
+		showCourse = true;
+		only("Kharidian Sea");
+		sail(PlayerState.PORT_SARIM);
+		tick();
+		plan();
+		assertNotNull(line());
+		showCourse = false;
+		tick();
+		assertTrue(plugin.getRoute().getLegs().stream().allMatch(l -> l.getCourse() == null));
+		showCourse = true;
+		tick();
+		assertNotNull(line());
+	}
+
+	/** Not only the line to the next stop is for the boat as it was. */
+	@Test
+	public void drawsEveryLineAgainWhenTheBoatChanges()
+	{
+		showCourse = true;
+		only("Bay of Sarim");
+		sail(PlayerState.PORT_SARIM);
+		tick();
+		plan();
+		List<Course> before = courses();
+		assertTrue(before.size() > 1);
+		varbits.put(VarbitID.SAILING_SIDEPANEL_BOAT_BASESPEED, 4 * 128);
+		tick();
+		tick();
+		assertTrue(java.util.Collections.disjoint(before, courses()));
+	}
+
+	private List<Course> courses()
+	{
+		return plugin.getRoute().getLegs().stream().map(Route.Leg::getCourse).filter(java.util.Objects::nonNull).collect(Collectors.toList());
+	}
+
+	/** Otherwise it goes wrong again every tick. */
+	@Test
+	public void givesUpOnALineThatCannotBeDrawn()
+	{
+		only("Kharidian Sea");
+		sail(PlayerState.PORT_SARIM);
+		tick();
+		plan();
+		// far too big to calculate with
+		net.runelite.api.WorldEntityConfig config = mock(net.runelite.api.WorldEntityConfig.class);
+		when(config.getBoundsWidth()).thenReturn(30_000 * 128);
+		when(config.getBoundsHeight()).thenReturn(30_000 * 128);
+		when(boat.getConfig()).thenReturn(config);
+		tick();
+		showCourse = true;
+		tickOnly();
+		assertEquals(1, background.size());
+		finish();
+		tickOnly();
+		assertEquals(0, background.size());
+		assertFalse(plugin.getRoute().isEmpty());
+		assertNull(plugin.getMessage());
+		when(boat.getConfig()).thenReturn(null);
+		tick();
+		plan();
+		assertNotNull(line());
+	}
+
+	@Test
+	public void knowsTheSizeOfTheBoatAshore()
+	{
+		when(config.boat()).thenReturn(TravellingSailsmanConfig.Boat.SKIFF);
+		ConfigChanged e = new ConfigChanged();
+		e.setGroup(TravellingSailsmanConfig.GROUP);
+		e.setKey("boat");
+		plugin.onConfigChanged(e);
+		tick();
+		assertEquals(Hull.of(BoatSize.SKIFF), plugin.getHull());
 	}
 
 	@Test

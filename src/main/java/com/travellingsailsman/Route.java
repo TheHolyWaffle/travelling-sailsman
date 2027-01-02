@@ -3,6 +3,7 @@ package com.travellingsailsman;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.AllArgsConstructor;
 import lombok.Value;
@@ -61,6 +62,12 @@ class Route
 		List<Leg> changed = new ArrayList<>(legs);
 		changed.set(0, leg);
 		return new Route(changed);
+	}
+
+	/** The same route, without lines to sail. */
+	Route withoutCourses()
+	{
+		return new Route(legs.stream().map(l -> l.withCourse(null)).collect(Collectors.toList()));
 	}
 
 	double tiles()

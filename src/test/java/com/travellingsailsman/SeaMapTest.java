@@ -75,6 +75,7 @@ public class SeaMapTest
 	/** How many tiles of a path are really in danger: paths often run right along the edge. */
 	private static int danger(List<WorldPoint> path, int hazards)
 	{
+		assertFalse("no way there", path.isEmpty());
 		int tiles = 0;
 		for (int i = 1; i < path.size(); i++)
 		{

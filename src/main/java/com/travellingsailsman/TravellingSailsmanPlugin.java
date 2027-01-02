@@ -183,8 +183,9 @@ public class TravellingSailsmanPlugin extends Plugin
 	private Chart duck;
 	/** The {@link #generation} for which a new line is being looked for, or -1. */
 	private int laying = -1;
-	/** What the line was drawn for. */
+	/** What the line was drawn for, and the same for when the boat isn't boosted. */
 	private Pilot.Sailing laidFor;
+	private Pilot.Sailing laidForUsual;
 	/** Where the boat was a tick ago, null when unknown. */
 	private Pilot.Pose pose;
 	/** How many ticks in a row the boat has been going faster than it normally can. */
@@ -192,6 +193,8 @@ public class TravellingSailsmanPlugin extends Plugin
 	/** In tiles per tick. */
 	private double cruising = DEFAULT_SPEED;
 	@Getter private Hull hull = Hull.of((BoatSize) null);
+	/** The boat that has this hull. */
+	private BoatSize hullOf;
 	/** The gangplank or chart Shortest Path was last sent to. */
 	private WorldPoint walkingTo;
 	private WorldPoint walkedTo;
@@ -560,11 +563,17 @@ public class TravellingSailsmanPlugin extends Plugin
 					publish();
 				}
 			});
-		}, id);
+		}, id, () ->
+		{
+			planning = false;
+			message = "Planning failed, please try again";
+			publish();
+		});
 		publish();
 	}
 
-	private void submit(Runnable task, int id)
+	/** @param failed what to do on the client thread when that went wrong, unless it was stopped or replaced by a newer plan */
+	private void submit(Runnable task, int id, Runnable failed)
 	{
 		worker.execute(() ->
 		{
@@ -580,14 +589,9 @@ public class TravellingSailsmanPlugin extends Plugin
 				log.warn("Route planning failed", e);
 				clientThread.invoke(() ->
 				{
-					// otherwise it was stopped or replaced by a newer plan
 					if (id == generation.get())
 					{
-						planning = false;
-						relaying = -1;
-						laying = -1;
-						message = "Planning failed, please try again";
-						publish();
+						failed.run();
 					}
 				});
 			}
@@ -755,7 +759,7 @@ public class TravellingSailsmanPlugin extends Plugin
 					drawnFrom = null;
 				}
 			});
-		}, id);
+		}, id, () -> relaying = -1);
 	}
 
 	private void setRoute(Route next)
@@ -795,6 +799,11 @@ public class TravellingSailsmanPlugin extends Plugin
 	private void layCourse()
 	{
 		Pilot pilot = this.pilot;
+		if (!config.showCourse() && route.getLegs().stream().anyMatch(l -> l.getCourse() != null))
+		{
+			// nothing keeps them up to date, and the world map would still show them
+			setRoute(route.withoutCourses());
+		}
 		if (pilot == null || player == null || planning || relaying == generation.get() || laying == generation.get() || route.isEmpty() || !config.showCourse())
 		{
 			return;
@@ -804,6 +813,8 @@ public class TravellingSailsmanPlugin extends Plugin
 		Pilot.Pose from = pose != null ? pose : Pilot.Pose.at(start);
 		Course now = route.next().getCourse();
 		Pilot.Sailing how = new Pilot.Sailing(hull, cruising, player.unsafeNow());
+		// boosts are over by the next stop, but after any other change none of the old lines are right
+		Pilot.Sailing usual = new Pilot.Sailing(hull, speed, player.unsafeNow());
 		boolean anew = now == null || !how.equals(laidFor) || pose != null && now.off(from.getX(), from.getY()) > OFF_LINE;
 		if (!anew && !Pilot.isShort(route))
 		{
@@ -811,7 +822,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		int id = generation.get();
 		laying = id;
-		Route before = route;
+		Route before = usual.equals(laidForUsual) ? route : route.withoutCourses();
 		submit(() ->
 		{
 			List<Route.Leg> drawn = pilot.chart(before, anew ? from : null, how, () -> id != generation.get()).getLegs();
@@ -828,6 +839,7 @@ public class TravellingSailsmanPlugin extends Plugin
 					return;
 				}
 				laidFor = how;
+				laidForUsual = usual;
 				List<Route.Leg> legs = new ArrayList<>(route.getLegs());
 				for (int i = 0; i < legs.size() && i < drawn.size() && legs.get(i).getStop().equals(drawn.get(i).getStop()); i++)
 				{
@@ -835,7 +847,12 @@ public class TravellingSailsmanPlugin extends Plugin
 				}
 				setRoute(new Route(legs));
 			});
-		}, id);
+		}, id, () ->
+		{
+			// it would go wrong again every tick, so this stays busy until there is a new plan
+			setRoute(route.withoutCourses());
+			publish();
+		});
 	}
 
 	/** Looks at how the boat moves. */
@@ -844,15 +861,22 @@ public class TravellingSailsmanPlugin extends Plugin
 		WorldEntity e = boatEntity();
 		Pilot.Pose before = pose;
 		pose = e == null ? null : pose(e.getTargetLocation(), e.getTargetOrientation());
+		BoatSize size = player == null ? null : player.boatNow();
 		if (pose == null)
 		{
+			if (size != hullOf)
+			{
+				hull = Hull.of(size);
+				hullOf = size;
+			}
 			return;
 		}
 		double moved = before == null ? 0 : Math.hypot(pose.getX() - before.getX(), pose.getY() - before.getY());
 		// a gust or a trim makes it go faster for a while, and then it needs wider turns; any faster is a teleport
 		boosted = moved > speed + 0.4 && moved < 2 * speed + 2 ? boosted + 1 : 0;
 		cruising = boosted > 1 ? Math.round(moved * 2) / 2.0 : speed;
-		hull = e.getConfig() != null && e.getConfig().getBoundsWidth() > 0 ? Hull.of(e.getConfig()) : Hull.of(player == null ? null : player.boatNow());
+		hull = e.getConfig() != null && e.getConfig().getBoundsWidth() > 0 ? Hull.of(e.getConfig()) : Hull.of(size);
+		hullOf = size;
 	}
 
 	private Pilot.Pose pose(LocalPoint at, int orientation)

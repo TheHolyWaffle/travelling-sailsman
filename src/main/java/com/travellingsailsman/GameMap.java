@@ -28,6 +28,9 @@ public class GameMap
 	/** Half the surface is sea; with much less than that, the files must have been read wrong. */
 	private static final int LEAST = 1_000_000;
 
+	/** For a region without objects. */
+	private static final byte[] NOTHING = {0};
+
 	private final IndexDataBase config;
 	private final IndexDataBase maps;
 	/** By overlay, as in {@link Water#kind}. */
@@ -61,17 +64,18 @@ public class GameMap
 	}
 
 	/**
-	 * Reads on for about this long. What the client is still downloading is left for the next time.
+	 * Reads on for about this long, and always a bit. What the client is still downloading is left for the next time.
 	 *
 	 * @return whether everything has been read
 	 */
 	public boolean read(long nanos)
 	{
 		long start = System.nanoTime();
-		for (int r = left.nextSetBit(0); r >= 0 && System.nanoTime() - start < nanos; r = left.nextSetBit(r + 1))
+		int first = left.nextSetBit(0);
+		for (int r = first; r >= 0 && (r == first || System.nanoTime() - start < nanos); r = left.nextSetBit(r + 1))
 		{
 			byte[] ground = maps.loadData(r, 0);
-			byte[] things = ground == null ? null : maps.loadData(r, 1);
+			byte[] things = ground == null ? null : maps.getFileIds(r).length > 1 ? maps.loadData(r, 1) : NOTHING;
 			if (things != null)
 			{
 				read((r >> 8) * REGION_SIZE, (r & 0xFF) * REGION_SIZE, ByteBuffer.wrap(ground), ByteBuffer.wrap(things));
@@ -237,6 +241,7 @@ public class GameMap
 		int width = 1;
 		int height = 1;
 		int solid = YES;
+		boolean hollow = false;
 		ByteBuffer in = file == null ? ByteBuffer.allocate(1) : ByteBuffer.wrap(file);
 		for (int op = ubyte(in); op != 0; op = ubyte(in))
 		{
@@ -256,6 +261,11 @@ public class GameMap
 			{
 				solid = FLOOR;
 			}
+			else if (op == 74)
+			{
+				// hollow, whatever else it says
+				hollow = true;
+			}
 			else if (!skipOption(op, in))
 			{
 				// something new, so the rest can't be read; most objects at sea are not in the way
@@ -263,14 +273,14 @@ public class GameMap
 				break;
 			}
 		}
-		return solid << 16 | width << 8 | height;
+		return (hollow ? NO : solid) << 16 | width << 8 | height;
 	}
 
 	private static boolean skipOption(int op, ByteBuffer in)
 	{
 		switch (op)
 		{
-			case 18: case 21: case 22: case 23: case 62: case 64: case 73: case 74: case 89: case 90: case 94:
+			case 18: case 21: case 22: case 23: case 62: case 64: case 73: case 89: case 90: case 94:
 				return true;
 			case 19: case 28: case 29: case 39: case 69: case 75: case 81: case 91: case 95: case 96:
 				return skip(in, 1);
