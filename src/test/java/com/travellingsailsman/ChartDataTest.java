@@ -112,6 +112,12 @@ public class ChartDataTest
 		return TestWorld.data(lines);
 	}
 
+	/** The charts when the game has changed the number of this one. */
+	static ChartData without(int chart)
+	{
+		return with(SailingChartingCore.ID, row(SailingChartingCore.ID, SailingChartingCore.COL_UNIQUE_ID, chart), SailingChartingCore.COL_UNIQUE_ID, 999);
+	}
+
 	/** The row with this number or text in a column. */
 	private static int row(int table, int column, Object value)
 	{
@@ -163,6 +169,24 @@ public class ChartDataTest
 		assertEquals("newer than this version", 35, xp(with(SailingChartingCore.ID, board, SailingChartingCore.COL_UNIQUE_ID, 999), p));
 		PlayerState last = p.toBuilder().completed(TestWorld.ids(c -> c.getId() != 1)).build();
 		assertTrue(xp(TestWorld.DATA, last) > 100_000);
+	}
+
+	@Test
+	public void leavesOutChartsInUnknownSeas()
+	{
+		int board = row(SailingChartingCore.ID, SailingChartingCore.COL_UNIQUE_ID, 0);
+		ChartData elsewhere = with(SailingChartingCore.ID, board, SailingChartingCore.COL_SAILING_SEA, 9999);
+		assertEquals(357, elsewhere.getCharts().size());
+		assertNull(elsewhere.getChart(0));
+		PlayerState p = TestWorld.maxed().completed(TestWorld.ids(c -> c.getId() > 1)).build();
+		int whole = xp(TestWorld.DATA, p.toBuilder().completed(TestWorld.ids(c -> c.getId() != 1)).build());
+		assertTrue("not everything is charted", xp(elsewhere, p) <= whole - 100_000);
+
+		int sea = TestWorld.TABLES.stream().filter(f -> f[0].equals(SailingChartingCore.ID + "") && f[1].equals(board + "") && f[2].equals(SailingChartingCore.COL_SAILING_SEA + ""))
+			.map(f -> Integer.valueOf(f[3].substring(1))).findFirst().get();
+		ChartData adrift = with(SailingSea.ID, sea, SailingSea.COL_OCEAN, 9999);
+		assertNull("its sea is in no ocean", adrift.getChart(0));
+		assertTrue(adrift.getCharts().size() > 300);
 	}
 
 	/** For going to the second chart only. */

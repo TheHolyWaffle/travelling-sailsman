@@ -62,7 +62,7 @@ class ChartData
 	/** For completing an ocean or a group. */
 	@Getter(AccessLevel.NONE)
 	private final Map<String, Integer> xp = new HashMap<>(OCEAN_XP);
-	/** Oceans and groups with charts that we had to leave out, so we can't tell when those are finished. */
+	/** Seas, oceans and types with charts that were left out or are newer than this version. */
 	private final Set<String> incomplete = new HashSet<>();
 	/** The bottles in a drink crate, by chart. */
 	private final Map<Integer, Set<Integer>> bottles = new HashMap<>();
@@ -206,7 +206,9 @@ class ChartData
 			}
 			Drink drink = Drink.of(id);
 			Dock port = drink == null ? null : docks.get(drink.getPort());
-			if (at == null || dock == null && (!f[DOCK].equals("-") || task.number(SailingChartingCore.COL_REQUIRED_DOCK) >= 0)
+			GameTables.Row sea = seas.get(task.number(SailingChartingCore.COL_SAILING_SEA));
+			GameTables.Row parent = ocean(sea, seas);
+			if (at == null || parent == null || dock == null && (!f[DOCK].equals("-") || task.number(SailingChartingCore.COL_REQUIRED_DOCK) >= 0)
 				|| port == null && drink != null && drink.movesBoat())
 			{
 				log.warn(LEFT_OUT, id, f[NAME]);
@@ -215,10 +217,9 @@ class ChartData
 			WorldPoint location = new WorldPoint(at.getX(), at.getY(), 0);
 			WorldPoint boat = dock == null ? location : dock.getGangplank();
 
-			GameTables.Row sea = seas.get(task.number(SailingChartingCore.COL_SAILING_SEA));
 			GameTables.Row second = seas.get(task.number(SailingChartingCore.COL_SAILING_SEA_SECONDARY));
 			String group = group(sea);
-			String ocean = seas.get(sea.number(SailingSea.COL_OCEAN)).text(SailingSea.COL_NAME);
+			String ocean = parent.text(SailingSea.COL_NAME);
 			xp.put(group, bonuses.getOrDefault(Math.max(sea.number(SailingSea.COL_REQUIRED_LEVEL), sea.number(SailingSea.COL_XP_LEVEL)), 0));
 
 			GameTables.Row listed = game.table(SailingSeaHazard.ID).get(task.number(SailingChartingCore.COL_HAZARD));
@@ -254,15 +255,21 @@ class ChartData
 		}
 		for (GameTables.Row task : game.table(SailingChartingCore.ID).values())
 		{
-			GameTables.Row sea = byId.containsKey(task.number(SailingChartingCore.COL_UNIQUE_ID)) ? null : seas.get(task.number(SailingChartingCore.COL_SAILING_SEA));
-			if (sea != null)
+			if (byId.containsKey(task.number(SailingChartingCore.COL_UNIQUE_ID)))
 			{
-				incomplete.add(group(sea));
-				GameTables.Row ocean = seas.get(sea.number(SailingSea.COL_OCEAN));
-				if (ocean != null)
-				{
-					incomplete.add(ocean.text(SailingSea.COL_NAME));
-				}
+				continue;
+			}
+			GameTables.Row sea = seas.get(task.number(SailingChartingCore.COL_SAILING_SEA));
+			GameTables.Row ocean = ocean(sea, seas);
+			ChartType type = ChartType.of(task.number(SailingChartingCore.COL_CHARTING_TYPE));
+			incomplete.add(sea == null ? "an unknown sea" : group(sea));
+			if (ocean != null)
+			{
+				incomplete.add(ocean.text(SailingSea.COL_NAME));
+			}
+			if (type != null)
+			{
+				incomplete.add(type.getLabel());
 			}
 		}
 		regions.values().removeIf(Map::isEmpty);
@@ -271,6 +278,12 @@ class ChartData
 			// then we'd send boats into it
 			throw new IllegalStateException("can only recognize the water of " + confirmed);
 		}
+	}
+
+	/** The ocean this sea is in; null when the game has none for it. */
+	private static GameTables.Row ocean(GameTables.Row sea, Map<Integer, GameTables.Row> seas)
+	{
+		return sea == null ? null : seas.get(sea.number(SailingSea.COL_OCEAN));
 	}
 
 	private static String group(GameTables.Row sea)
@@ -287,7 +300,7 @@ class ChartData
 		for (GameTables.Row t : tasks)
 		{
 			GameTables.Row sea = seas.get(t.number(SailingChartingCore.COL_SAILING_SEA));
-			if (sea.number(SailingSea.COL_TYPE) == BONUS)
+			if (sea != null && sea.number(SailingSea.COL_TYPE) == BONUS)
 			{
 				levels.put(t.number(SailingChartingCore.COL_CHARTING_TYPE), sea.number(SailingSea.COL_REQUIRED_LEVEL));
 			}

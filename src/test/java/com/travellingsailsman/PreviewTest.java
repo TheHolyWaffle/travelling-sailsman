@@ -1,6 +1,7 @@
 package com.travellingsailsman;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
@@ -30,8 +31,10 @@ import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import net.runelite.api.Quest;
+import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.laf.RuneLiteLAF;
 import org.junit.Test;
@@ -153,9 +156,40 @@ public class PreviewTest
 		Overview o = Overview.of(Overview.Status.READY, p, TestWorld.everything().build(), ChartData.NONE, Route.EMPTY, 2.5, false, "Reading the game's map...", null, TestWorld.GUIDE, true);
 		SwingUtilities.invokeAndWait(() ->
 		{
-			TravellingSailsmanPanel panel = new TravellingSailsmanPanel(mock(PanelActions.class), id -> icon(id));
+			PanelActions actions = mock(PanelActions.class);
+			when(actions.selection()).thenReturn(new Selection(Set.of(), Set.of()));
+			TravellingSailsmanPanel panel = new TravellingSailsmanPanel(actions, id -> icon(id));
 			panel.update(o);
 			label(panel, "Reading the game's map...");
+			assertFalse("would lose the selection", hasLabel(panel, "None"));
+			assertTrue(TestWorld.components(panel).filter(c -> c instanceof JToggleButton && !(c instanceof JCheckBox)).allMatch(Component::isEnabled));
+			panel.show(TestWorld.DATA);
+			assertTrue(hasLabel(panel, "None"));
+		});
+	}
+
+	/** There is still something to chart there, just not with this version. */
+	@Test
+	public void incompleteSeasAreNeverDone() throws Exception
+	{
+		Chart board = TestWorld.DATA.getChart(0);
+		ChartData data = ChartDataTest.without(0);
+		PlayerState p = TestWorld.maxed().completed(TestWorld.ids(c -> true)).build();
+		Overview o = Overview.of(Overview.Status.READY, p, TestWorld.everything().build(), data, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true);
+		SwingUtilities.invokeAndWait(() ->
+		{
+			PanelActions actions = mock(PanelActions.class);
+			when(actions.selection()).thenReturn(new Selection(Set.of(), Set.of()));
+			TravellingSailsmanPanel panel = new TravellingSailsmanPanel(actions, id -> icon(id));
+			panel.show(data);
+			panel.update(o);
+			for (String ocean : data.getRegions().keySet())
+			{
+				JCheckBox box = (JCheckBox) find(panel, ocean).get();
+				assertEquals(ocean, !ocean.equals(board.getOcean()), box.getToolTipText().equals("All charted"));
+				Component count = ((BorderLayout) box.getParent().getLayout()).getLayoutComponent(BorderLayout.EAST);
+				assertEquals(ocean, !ocean.equals(board.getOcean()), count.getForeground().equals(ColorScheme.PROGRESS_COMPLETE_COLOR));
+			}
 		});
 	}
 
@@ -243,6 +277,11 @@ public class PreviewTest
 		{
 			l.mousePressed(new MouseEvent(c, 0, 0, 0, 1, 1, 1, false));
 		}
+	}
+
+	private static boolean hasLabel(Container in, String text)
+	{
+		return TestWorld.components(in).anyMatch(c -> c instanceof JLabel && String.valueOf(((JLabel) c).getText()).contains(">" + text + "<"));
 	}
 
 	private static Component label(Container in, String text)

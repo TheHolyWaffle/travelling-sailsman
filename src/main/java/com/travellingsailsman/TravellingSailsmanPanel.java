@@ -52,6 +52,7 @@ class TravellingSailsmanPanel extends PluginPanel
 	private static final int STOP_WIDTH = WIDTH - 72;
 	private static final int INDENT = 14;
 	private static final String DONE = "All charted";
+	private static final String DONE_HERE = "All charted, except charts that this version doesn't know";
 	private static final Color GOLD = new Color(0xFFD21F);
 
 	private ChartData data;
@@ -120,7 +121,11 @@ class TravellingSailsmanPanel extends PluginPanel
 		add(left(grid));
 
 		add(heading("Where"));
-		add(left(links()));
+		// without charts, "None" would save that nothing is left out
+		if (!data.getRegions().isEmpty())
+		{
+			add(left(links()));
+		}
 		for (String ocean : data.getRegions().keySet())
 		{
 			add(left(ocean(ocean)));
@@ -457,14 +462,14 @@ class TravellingSailsmanPanel extends PluginPanel
 				List<Chart> todo = sea.getValue().stream().filter(c -> !done.contains(c.getId())).collect(Collectors.toList());
 				List<Chart> open = todo.stream().filter(c -> !lockedCharts.containsKey(c.getId())).collect(Collectors.toList());
 				int picked = (int) open.stream().filter(selection::contains).count();
-				String why = todo.isEmpty() ? DONE : lockedRegions.get(sea.getKey());
+				String why = todo.isEmpty() ? charted(sea.getKey()) : lockedRegions.get(sea.getKey());
 				show(groups.get(sea.getKey()), sea.getKey(), why, mark(why, todo.isEmpty()), picked, open.size());
 				oceanDone &= todo.isEmpty();
 				oceanPicked += picked;
 				oceanOpen += open.size();
 				touched += picked > 0 ? 1 : 0;
 			}
-			String why = oceanDone ? DONE : oceanOpen == 0 ? "Locked: open it to see what each sea needs" : null;
+			String why = oceanDone ? charted(ocean) : oceanOpen == 0 ? "Locked: open it to see what each sea needs" : null;
 			show(oceans.get(ocean), ocean, why, mark(why, oceanDone), oceanPicked, oceanOpen);
 			if (oceanPicked > 0 && oceanPicked < oceanOpen)
 			{
@@ -473,8 +478,9 @@ class TravellingSailsmanPanel extends PluginPanel
 		});
 		types.forEach((t, b) ->
 		{
-			boolean charted = data.getCharts().stream().allMatch(c -> c.getType() != t || done.contains(c.getId()));
-			String locked = charted ? DONE : lockedTypes.get(t);
+			List<Chart> all = data.getCharts().stream().filter(c -> c.getType() == t).collect(Collectors.toList());
+			boolean charted = !all.isEmpty() && all.stream().allMatch(c -> done.contains(c.getId()));
+			String locked = charted ? charted(t.getLabel()) : lockedTypes.get(t);
 			Mark mark = mark(locked, charted);
 			b.setEnabled(locked == null);
 			b.setDisabledIcon(mark == null ? null : mark.over(b.getIcon()));
@@ -485,9 +491,15 @@ class TravellingSailsmanPanel extends PluginPanel
 		});
 	}
 
+	/** What to say when all known charts of this sea, ocean or type are charted. */
+	private String charted(String name)
+	{
+		return data.getIncomplete().contains(name) ? DONE_HERE : DONE;
+	}
+
 	private static Mark mark(String whyNot, boolean charted)
 	{
-		return whyNot == null ? null : charted ? Mark.CHARTED : Mark.LOCKED;
+		return whyNot == null || whyNot.equals(DONE_HERE) ? null : charted ? Mark.CHARTED : Mark.LOCKED;
 	}
 
 	/** The look and feel ignores the foreground of what is disabled. */
@@ -533,8 +545,8 @@ class TravellingSailsmanPanel extends PluginPanel
 		boat.setText(p == null ? "Log in to see your charts" : html(boatLine(p)));
 		data.getRegions().forEach((ocean, seas) ->
 		{
-			seas.forEach((sea, charts) -> progress(groupCounts.get(sea), charts));
-			progress(oceanCounts.get(ocean), seas.values().stream().flatMap(List::stream).collect(Collectors.toList()));
+			seas.forEach((sea, charts) -> progress(sea, groupCounts.get(sea), charts));
+			progress(ocean, oceanCounts.get(ocean), seas.values().stream().flatMap(List::stream).collect(Collectors.toList()));
 		});
 
 		boolean following = !o.getRoute().isEmpty();
@@ -668,11 +680,11 @@ class TravellingSailsmanPanel extends PluginPanel
 		return (p.getBoat() == null ? "Your boat" : p.getBoat().toString()) + (missing.length() == 0 ? ", ready for every sea" : ". Can't enter yet: " + missing);
 	}
 
-	private void progress(JLabel label, List<Chart> charts)
+	private void progress(String name, JLabel label, List<Chart> charts)
 	{
 		long charted = charts.stream().filter(c -> done.contains(c.getId())).count();
 		label.setText(charted + "/" + charts.size());
-		label.setForeground(charted == charts.size() ? ColorScheme.PROGRESS_COMPLETE_COLOR : ColorScheme.LIGHT_GRAY_COLOR);
+		label.setForeground(charted == charts.size() && !data.getIncomplete().contains(name) ? ColorScheme.PROGRESS_COMPLETE_COLOR : ColorScheme.LIGHT_GRAY_COLOR);
 	}
 
 	private void list(Overview o)
