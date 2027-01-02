@@ -909,13 +909,24 @@ class RoutePlanner
 					copy(current, next, lo, hi);
 					continue;
 				}
-				// only needed to see what is passed
-				for (int i = lo; i <= hi && passing > 0; i++)
+				// what the new order passes can only make it worse, so most of them can be turned down without looking at that
+				double sailing = legs(next, lo, hi);
+				double now = cost(current, position, lo, hi);
+				double change = sailing - now;
+				double luck = change > 0 ? random.nextDouble() : -1;
+				boolean better = luck < Math.exp(-change / temperature);
+				boolean looked = better && passing > 0;
+				if (looked)
 				{
-					nextPosition[next[i]] = i;
+					for (int i = lo; i <= hi; i++)
+					{
+						nextPosition[next[i]] = i;
+					}
+					change = left(sailing, next, nextPosition, lo, hi) - now;
+					luck = change > 0 && luck < 0 ? random.nextDouble() : luck;
+					better = luck < Math.exp(-change / temperature);
 				}
-				double change = cost(next, nextPosition, lo, hi) - cost(current, position, lo, hi);
-				if ((change <= 0 || random.nextDouble() < Math.exp(-change / temperature)) && valid(next))
+				if (better && valid(next))
 				{
 					copy(next, current, lo, hi);
 					for (int i = lo; i <= hi; i++)
@@ -932,7 +943,7 @@ class RoutePlanner
 				else
 				{
 					copy(current, next, lo, hi);
-					for (int i = lo; i <= hi && passing > 0; i++)
+					for (int i = lo; i <= hi && looked; i++)
 					{
 						nextPosition[current[i]] = i;
 					}
@@ -976,6 +987,12 @@ class RoutePlanner
 		/** Cost of all legs touching positions lo to hi. Shuffling those stops changes nothing for the other legs. */
 		private double cost(int[] order, int[] position, int lo, int hi)
 		{
+			return left(legs(order, lo, hi), order, position, lo, hi);
+		}
+
+		/** The part of that for sailing. */
+		private double legs(int[] order, int lo, int hi)
+		{
 			double c = (lo == 0 ? first[order[0]] : 0) + (hi == n - 1 ? last[order[hi]] : 0);
 			int until = Math.min(hi + 1, n - 1);
 			for (int i = Math.max(1, lo), before = order[i - 1]; i <= until; i++)
@@ -984,15 +1001,23 @@ class RoutePlanner
 				c += cost[before][now];
 				before = now;
 			}
-			if (passing > 0)
+			return c;
+		}
+
+		/** That part with what they pass added to it. */
+		private double left(double sailing, int[] order, int[] position, int lo, int hi)
+		{
+			if (passing == 0)
 			{
-				c += lo == 0 ? left(passedFirst[order[0]], position, 0) : 0;
-				for (int i = Math.max(1, lo), before = order[i - 1]; i <= until; i++)
-				{
-					int now = order[i];
-					c += left(passed[before][now], position, i);
-					before = now;
-				}
+				return sailing;
+			}
+			double c = sailing + (lo == 0 ? left(passedFirst[order[0]], position, 0) : 0);
+			int until = Math.min(hi + 1, n - 1);
+			for (int i = Math.max(1, lo), before = order[i - 1]; i <= until; i++)
+			{
+				int now = order[i];
+				c += left(passed[before][now], position, i);
+				before = now;
 			}
 			return c;
 		}
