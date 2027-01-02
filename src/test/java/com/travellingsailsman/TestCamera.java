@@ -108,13 +108,13 @@ class TestCamera
 		return image;
 	}
 
-	static boolean isEmpty(BufferedImage image)
+	static boolean isEmpty(Overlay overlay)
 	{
-		return Arrays.stream(pixels(image)).allMatch(p -> p == 0);
+		return Arrays.stream(pixels(overlay)).allMatch(p -> p == 0);
 	}
 
-	static int[] pixels(BufferedImage image)
+	static int[] pixels(Overlay overlay)
 	{
-		return image.getRGB(0, 0, WIDTH, WIDTH, null, 0, WIDTH);
+		return draw(overlay).getRGB(0, 0, WIDTH, WIDTH, null, 0, WIDTH);
 	}
 }

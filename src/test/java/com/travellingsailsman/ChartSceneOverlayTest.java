@@ -65,9 +65,9 @@ public class ChartSceneOverlayTest
 		}
 		ItemManager items = mock(ItemManager.class);
 		when(items.getImage(anyInt())).thenReturn(icon);
-		return TestCamera.pixels(TestCamera.draw(new ChartSceneOverlay(camera.client, plugin, new TravellingSailsmanConfig()
+		return TestCamera.pixels(new ChartSceneOverlay(camera.client, plugin, new TravellingSailsmanConfig()
 		{
-		}, items, outlines)));
+		}, items, outlines));
 	}
 
 	private static long icons(int[] pixels)

@@ -79,9 +79,9 @@ public class CourseOverlayTest
 		{
 			when(config.courseStyle()).thenReturn(style);
 			when(config.courseBehind()).thenReturn(false);
-			int[] plain = TestCamera.pixels(TestCamera.draw(overlay));
+			int[] plain = TestCamera.pixels(overlay);
 			when(config.courseBehind()).thenReturn(true);
-			int[] behind = TestCamera.pixels(TestCamera.draw(overlay));
+			int[] behind = TestCamera.pixels(overlay);
 			for (int i = 0; i < plain.length; i++)
 			{
 				assertEquals(new Color(plain[i], true).getAlpha(), new Color(behind[i], true).getAlpha(), 3);
@@ -93,13 +93,13 @@ public class CourseOverlayTest
 	public void drawsNothingWhenThereIsNothingToFollow()
 	{
 		when(plugin.boatAsDrawn()).thenReturn(null);
-		assertTrue("ashore", TestCamera.isEmpty(TestCamera.draw(overlay)));
+		assertTrue("ashore", TestCamera.isEmpty(overlay));
 		sail();
 		when(config.showCourse()).thenReturn(false);
-		assertTrue("turned off", TestCamera.isEmpty(TestCamera.draw(overlay)));
+		assertTrue("turned off", TestCamera.isEmpty(overlay));
 		when(config.showCourse()).thenReturn(true);
 		when(plugin.getRoute()).thenReturn(Route.EMPTY);
-		assertTrue("no route", TestCamera.isEmpty(TestCamera.draw(overlay)));
+		assertTrue("no route", TestCamera.isEmpty(overlay));
 	}
 
 	/** Where the line is brightest. */
@@ -144,10 +144,10 @@ public class CourseOverlayTest
 		// sailing on doesn't move the lights
 		now = 400_000_000L;
 		BufferedImage image = TestCamera.draw(overlay);
+		assertFalse(TestCamera.isEmpty(overlay));
 		Route route = plugin.getRoute();
 		when(plugin.getRoute()).thenReturn(route.withNext(route.next().withCourse(first.after(2))));
 		BufferedImage later = TestCamera.draw(overlay);
-		assertFalse(TestCamera.isEmpty(image));
 		assertEquals(at(image, X + 50.5, Y + 50), at(later, X + 50.5, Y + 50));
 		assertEquals(light(image), light(later), 0.3);
 		PreviewTest.save(image, "tracer");
