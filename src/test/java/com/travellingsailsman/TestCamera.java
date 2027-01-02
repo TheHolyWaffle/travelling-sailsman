@@ -64,6 +64,11 @@ class TestCamera
 		return Perspective.localToCanvas(client, (int) (x * Perspective.LOCAL_TILE_SIZE), (int) (y * Perspective.LOCAL_TILE_SIZE), SEA);
 	}
 
+	boolean isVisible(Point p)
+	{
+		return p != null && p.getX() >= 0 && p.getY() >= 0 && p.getX() < WIDTH && p.getY() < WIDTH;
+	}
+
 	static BufferedImage draw(Overlay overlay)
 	{
 		BufferedImage image = new BufferedImage(WIDTH, WIDTH, BufferedImage.TYPE_INT_ARGB);

@@ -8,10 +8,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.awt.Color;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.List;
-import net.runelite.api.Point;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -49,8 +49,8 @@ public class CourseOverlayTest
 
 	private Color at(BufferedImage image, double x, double y)
 	{
-		Point p = camera.onCanvas(x - X, y - Y);
-		return new Color(image.getRGB(p.getX(), p.getY()), true);
+		Point2D p = GameView.onCanvas(camera.client, x, y);
+		return new Color(image.getRGB((int) p.getX(), (int) p.getY()), true);
 	}
 
 	private static boolean isEmpty(BufferedImage image)

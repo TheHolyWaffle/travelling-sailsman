@@ -4,7 +4,8 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
-import java.awt.Polygon;
+import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -112,18 +113,27 @@ class ChartSceneOverlay extends Overlay
 	{
 		boolean inside = reach.contains(player);
 		Color shown = inside ? config.reachColor() : color;
-		Polygon area = new Polygon();
+		Path2D area = new Path2D.Double();
+		int points = 0;
 		for (LocalPoint p : reach.outline())
 		{
-			Point on = GameView.onCanvas(client, top, p, 0);
+			Point2D on = GameView.onCanvas(client, top, p, 0);
 			// what is behind the camera can't be drawn
 			if (on != null)
 			{
-				area.addPoint(on.getX(), on.getY());
+				if (points++ == 0)
+				{
+					area.moveTo(on.getX(), on.getY());
+				}
+				else
+				{
+					area.lineTo(on.getX(), on.getY());
+				}
 			}
 		}
-		if (area.npoints > 2)
+		if (points > 2)
 		{
+			area.closePath();
 			OverlayUtil.renderPolygon(g, area, shown, ColorUtil.colorWithAlpha(shown, inside ? 70 : 0), new BasicStroke(inside ? 3 : 1));
 		}
 		return shown;
@@ -132,13 +142,13 @@ class ChartSceneOverlay extends Overlay
 	private void label(Graphics2D g, WorldView top, LocalPoint at, Chart chart, int number, Color color)
 	{
 		String text = number + ". " + chart.getName();
-		Point above = GameView.onCanvas(client, top, at, 180);
+		Point2D above = GameView.onCanvas(client, top, at, 180);
 		if (above == null)
 		{
 			return;
 		}
 		int width = g.getFontMetrics().stringWidth(text);
-		Point p = new Point(above.getX() - width / 2, above.getY());
+		Point p = new Point((int) Math.round(above.getX()) - width / 2, (int) Math.round(above.getY()));
 		OverlayUtil.renderTextLocation(g, p, text, color);
 		BufferedImage icon = items.getImage(chart.getType().getIcon());
 		g.drawImage(icon, p.getX() + width / 2 - icon.getWidth() / 2, p.getY() - icon.getHeight() - 12, null);

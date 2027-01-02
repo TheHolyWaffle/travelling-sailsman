@@ -7,12 +7,12 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Model;
 import net.runelite.api.NPC;
 import net.runelite.api.Perspective;
-import net.runelite.api.Point;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.client.ui.overlay.Overlay;
@@ -87,7 +87,7 @@ class DangerOverlay extends Overlay
 				danger[x][y] = plugin.isAvoided(x0 + (x - 1) * cell, y0 + (y - 1) * cell);
 			}
 		}
-		Point[][] corners = new Point[cols + 1][rows + 1];
+		Point2D[][] corners = new Point2D[cols + 1][rows + 1];
 		for (int x = 0; x <= cols; x++)
 		{
 			for (int y = 0; y <= rows; y++)
@@ -109,10 +109,10 @@ class DangerOverlay extends Overlay
 				{
 					continue;
 				}
-				Point a = corners[x][y];
-				Point b = corners[x + 1][y];
-				Point c = corners[x + 1][y + 1];
-				Point d = corners[x][y + 1];
+				Point2D a = corners[x][y];
+				Point2D b = corners[x + 1][y];
+				Point2D c = corners[x + 1][y + 1];
+				Point2D d = corners[x][y + 1];
 				// what is behind the camera can't be drawn
 				if (a == null || b == null || c == null || d == null)
 				{
@@ -137,7 +137,7 @@ class DangerOverlay extends Overlay
 		g.draw(border);
 	}
 
-	private static void edge(Path2D border, Point from, Point to, boolean inside)
+	private static void edge(Path2D border, Point2D from, Point2D to, boolean inside)
 	{
 		if (!inside)
 		{

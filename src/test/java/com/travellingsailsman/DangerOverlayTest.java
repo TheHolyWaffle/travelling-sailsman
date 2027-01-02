@@ -42,7 +42,7 @@ public class DangerOverlayTest
 			for (int y = -20; y < TestCamera.SIZE + 20; y++)
 			{
 				Point p = camera.onCanvas(x + 0.5, y + 0.5);
-				if (p == null || p.getX() < 0 || p.getY() < 0 || p.getX() >= TestCamera.WIDTH || p.getY() >= TestCamera.WIDTH)
+				if (!camera.isVisible(p))
 				{
 					continue;
 				}

@@ -7,13 +7,11 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
 import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.List;
 import javax.inject.Inject;
 import net.runelite.api.Client;
-import net.runelite.api.Point;
-import net.runelite.api.WorldView;
-import net.runelite.api.coords.LocalPoint;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -127,15 +125,13 @@ class CourseOverlay extends Overlay
 	/** The part of the line between two places along it, as far as it is in view. */
 	private Path2D piece(Course course, double from, double to)
 	{
-		WorldView top = client.getTopLevelWorldView();
 		Path2D.Double path = new Path2D.Double();
 		boolean on = false;
 		int pieces = Math.max(1, (int) Math.ceil((to - from) / PIECE));
 		for (int i = 0; i <= pieces && from <= to; i++)
 		{
 			double[] p = course.point(from + (to - from) * i / pieces);
-			LocalPoint at = GameView.local(client, p[0], p[1]);
-			Point canvas = at == null ? null : GameView.onCanvas(client, top, at, 0);
+			Point2D canvas = GameView.onCanvas(client, p[0], p[1]);
 			if (canvas == null)
 			{
 				on = false;
