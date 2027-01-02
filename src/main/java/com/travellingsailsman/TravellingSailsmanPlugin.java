@@ -23,6 +23,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.inject.Inject;
@@ -586,28 +588,25 @@ public class TravellingSailsmanPlugin extends Plugin
 				}
 			});
 			Route planned = planner.build(start, order, p);
-			clientThread.invoke(() ->
+			onClientThread(id, () ->
 			{
-				if (id == generation.get())
+				planning = false;
+				drawnFrom = start;
+				expected = start;
+				if (!warm)
 				{
-					planning = false;
-					drawnFrom = start;
-					expected = start;
-					if (!warm)
-					{
-						// planning again halfway keeps the progress so far
-						goals.retainAll(player.getCompleted());
-						stops.forEach(s -> goals.add(s.getChart().getId()));
-					}
-					Route.Leg old = route.next();
-					// keep showing the line until there is a new one
-					setRoute(old == null || !old.getStop().equals(planned.nextStop()) ? planned : planned.withNext(planned.next().withCourse(old.getCourse())));
-					laidFor = null;
-					layCourse();
-					// something may have been charted while planning
-					dirty = true;
-					publish();
+					// planning again halfway keeps the progress so far
+					goals.retainAll(player.getCompleted());
+					stops.forEach(s -> goals.add(s.getChart().getId()));
 				}
+				Route.Leg old = route.next();
+				// keep showing the line until there is a new one
+				setRoute(old == null || !old.getStop().equals(planned.nextStop()) ? planned : planned.withNext(planned.next().withCourse(old.getCourse())));
+				laidFor = null;
+				layCourse();
+				// something may have been charted while planning
+				dirty = true;
+				publish();
 			});
 		}, id, () ->
 		{
@@ -618,7 +617,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		publish();
 	}
 
-	/** @param failed what to do on the client thread when that went wrong, unless it was stopped or replaced by a newer plan */
+	/** @param failed what to do on the client thread when that went wrong */
 	private void submit(Runnable task, int id, Runnable failed)
 	{
 		worker.execute(() ->
@@ -633,13 +632,19 @@ public class TravellingSailsmanPlugin extends Plugin
 			catch (RuntimeException e)
 			{
 				log.warn("Route planning failed", e);
-				clientThread.invoke(() ->
-				{
-					if (id == generation.get())
-					{
-						failed.run();
-					}
-				});
+				onClientThread(id, failed);
+			}
+		});
+	}
+
+	/** Unless the plan this belongs to was stopped or replaced by a newer one. */
+	private void onClientThread(int id, Runnable task)
+	{
+		clientThread.invoke(() ->
+		{
+			if (id == generation.get())
+			{
+				task.run();
 			}
 		});
 	}
@@ -769,7 +774,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	}
 
 	/** Redraws the course from where the boat is now. */
-	private void relay(java.util.function.Function<RoutePlanner, Route> work)
+	private void relay(Function<RoutePlanner, Route> work)
 	{
 		RoutePlanner planner = this.planner;
 		if (relaying == generation.get() || planning || planner == null)
@@ -782,12 +787,8 @@ public class TravellingSailsmanPlugin extends Plugin
 		submit(() ->
 		{
 			Route drawn = work.apply(planner);
-			clientThread.invoke(() ->
+			onClientThread(id, () ->
 			{
-				if (id != generation.get())
-				{
-					return;
-				}
 				relaying = -1;
 				if (before == route)
 				{
@@ -867,12 +868,8 @@ public class TravellingSailsmanPlugin extends Plugin
 		submit(() ->
 		{
 			List<Route.Leg> drawn = pilot.chart(before, anew ? from : null, how, () -> id != generation.get()).getLegs();
-			clientThread.invoke(() ->
+			onClientThread(id, () ->
 			{
-				if (id != generation.get())
-				{
-					return;
-				}
 				laying = -1;
 				if (!drawn.get(0).getStop().equals(route.nextStop()))
 				{
@@ -1722,7 +1719,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	}
 
 	/** Several charts share the same object, so the location decides which one it is. */
-	private static void match(List<Chart> candidates, WorldPoint at, java.util.function.Consumer<Chart> found)
+	private static void match(List<Chart> candidates, WorldPoint at, Consumer<Chart> found)
 	{
 		if (candidates != null)
 		{
