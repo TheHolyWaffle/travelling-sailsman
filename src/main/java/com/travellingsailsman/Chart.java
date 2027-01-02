@@ -4,7 +4,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
-/** One of the 358 sea charts. */
+/** A sea chart. */
 @Value
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 class Chart
@@ -26,6 +26,8 @@ class Chart
 	/** Where it physically is. */
 	String sea;
 	Hazard hazard;
+	/** What the boat needs for that, or null. */
+	Upgrade upgrade;
 	BoatSize maxBoat;
 	/** False when the boat limit is only a recommendation. */
 	boolean boatRequired;
@@ -35,6 +37,8 @@ class Chart
 	/** Size of the object in tiles, the way it is turned. */
 	int width;
 	int height;
+	/** Where the drink sends the boat, otherwise null. */
+	Dock port;
 	/** In words, to follow "crate", "mermaid" and so on. */
 	String place;
 	/** The answer to the mermaid's riddle, otherwise empty. */

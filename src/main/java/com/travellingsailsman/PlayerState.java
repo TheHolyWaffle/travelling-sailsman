@@ -60,9 +60,11 @@ class PlayerState
 		return away == null ? boat : away.getSize();
 	}
 
-	WorldPoint portAfter(Drink drink)
+	/** Where the boat is after sampling the drink of this chart. */
+	WorldPoint portAfter(Chart c)
 	{
-		boolean unlocked = level >= drink.getPortLevel() && (drink != Drink.EXILES_WELCOME || finished.contains(Quest.LUNAR_DIPLOMACY));
-		return unlocked ? new WorldPoint(drink.getPortX(), drink.getPortY(), 0) : PORT_SARIM;
+		Dock port = c.getPort();
+		boolean unlocked = (!c.getDrink().isNeedsLevel() || level >= port.getLevel()) && (c.getDrink() != Drink.EXILES_WELCOME || finished.contains(Quest.LUNAR_DIPLOMACY));
+		return unlocked ? port.getMooring() : PORT_SARIM;
 	}
 }

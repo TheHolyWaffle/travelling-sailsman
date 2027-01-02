@@ -5,13 +5,18 @@ import java.awt.Container;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 import net.runelite.api.Quest;
@@ -21,9 +26,11 @@ import net.runelite.api.gameval.ItemID;
 /** Shared fixtures. */
 class TestWorld
 {
-	static final ChartData DATA = new ChartData();
-	/** The plugin reads this from the client. Written by tools/UpdateData.java. */
-	static final Water WATER = water();
+	// the plugin reads these from the client; written by tools/UpdateData.java
+	static final Water WATER = new Water(read("water.bin.gz"));
+	static final List<String[]> TABLES = lines("tables.tsv.gz");
+	static final MapObjects OBJECTS = objects();
+	static final ChartData DATA = data(TABLES);
 	static final SeaMap MAP = new SeaMap(WATER, DATA);
 	/** Shared, because it remembers the distances between places. */
 	static final RoutePlanner PLANNER = new RoutePlanner(MAP, DATA);
@@ -32,18 +39,74 @@ class TestWorld
 	/** Carries everything but the crowbar. */
 	static final Guide GUIDE = new Guide(Set.of(ItemID.SAILING_CHARTING_SPYGLASS, ItemID.SAILING_CHARTING_CURRENT_DUCK, ItemID.MEDALLION_OF_THE_DEEP), Set.of());
 
-	private static Water water()
+	static
 	{
-		try (InputStream in = new GZIPInputStream(TestWorld.class.getResourceAsStream("water.bin.gz")))
+		DATA.block(WATER);
+	}
+
+	private static byte[] read(String name)
+	{
+		try (InputStream in = new GZIPInputStream(TestWorld.class.getResourceAsStream(name)))
 		{
-			Water water = new Water(in.readAllBytes());
-			DATA.block(water);
-			return water;
+			return in.readAllBytes();
 		}
 		catch (IOException e)
 		{
 			throw new UncheckedIOException(e);
 		}
+	}
+
+	private static List<String[]> lines(String name)
+	{
+		return new String(read(name), StandardCharsets.UTF_8).lines().map(l -> l.split("\t")).collect(Collectors.toList());
+	}
+
+	private static MapObjects objects()
+	{
+		MapObjects objects = new MapObjects();
+		for (String[] f : lines("objects.tsv.gz"))
+		{
+			int[] n = Arrays.stream(f).mapToInt(Integer::parseInt).toArray();
+			if (n.length == 3)
+			{
+				objects.size(n[0], n[1], n[2]);
+			}
+			else
+			{
+				objects.add(n[0], n[3], n[4], n[1], n[2]);
+			}
+		}
+		return objects;
+	}
+
+	/** The charts according to these tables, each line in the form of {@link GameTables#toLines}. */
+	static ChartData data(List<String[]> lines)
+	{
+		return new ChartData(new GameTables(source(lines)), OBJECTS, WATER);
+	}
+
+	static GameTables.Source source(List<String[]> lines)
+	{
+		Map<Integer, Map<Integer, Map<Integer, Object[]>>> tables = new HashMap<>();
+		for (String[] f : lines)
+		{
+			Object[] values = Arrays.stream(f).skip(3).map(v -> v.charAt(0) == 's' ? v.substring(1) : (Object) Integer.valueOf(v.substring(1))).toArray();
+			tables.computeIfAbsent(Integer.valueOf(f[0]), t -> new TreeMap<>()).computeIfAbsent(Integer.valueOf(f[1]), r -> new HashMap<>()).put(Integer.valueOf(f[2]), values);
+		}
+		return new GameTables.Source()
+		{
+			@Override
+			public List<Integer> rows(int table)
+			{
+				return tables.containsKey(table) ? List.copyOf(tables.get(table).keySet()) : List.of();
+			}
+
+			@Override
+			public Object[] values(int row, int column)
+			{
+				return tables.values().stream().filter(t -> t.containsKey(row)).findFirst().get().get(row).get(column);
+			}
+		};
 	}
 
 	static PlayerState.PlayerStateBuilder maxed()

@@ -1,12 +1,21 @@
 package com.travellingsailsman;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.DBTableID.SailingBoatKeel;
+import net.runelite.api.gameval.DBTableID.SailingChartingCore;
+import net.runelite.api.gameval.DBTableID.SailingDock;
+import net.runelite.api.gameval.DBTableID.SailingSea;
 import net.runelite.api.gameval.NpcID;
 import net.runelite.api.gameval.VarbitID;
 import org.junit.Test;
@@ -20,7 +29,11 @@ public class ChartDataTest
 		assertEquals(358, TestWorld.DATA.getByVarbit().size());
 		assertEquals(7, TestWorld.DATA.getRegions().size());
 		assertEquals(33, TestWorld.DATA.getRegions().get("Miscellaneous").values().stream().mapToInt(java.util.List::size).sum());
-		TestWorld.DATA.getRegions().values().forEach(g -> g.keySet().forEach(k -> assertNotNull(k, TestWorld.DATA.getGroupXp().get(k))));
+		TestWorld.DATA.getRegions().forEach((ocean, g) ->
+		{
+			assertTrue(ocean, TestWorld.DATA.xp(ocean) > 0);
+			g.keySet().forEach(k -> assertTrue(k, TestWorld.DATA.xp(k) > 0));
+		});
 		Chart c = TestWorld.DATA.getByVarbit().get(VarbitID.SAILING_CHARTING_WEATHER_TROLL_RIMMINGTON_STRAIT_COMPLETE);
 		assertEquals(NpcID.SAILING_CHARTING_WEATHER_TROLL, c.getNpcId());
 		assertNotNull(c.getSecond());
@@ -88,5 +101,84 @@ public class ChartDataTest
 		long jumps = TestWorld.DATA.getCharts().stream()
 			.filter(c -> TestWorld.everything().drinks(DrinkPolicy.SKIP).build().check(c, TestWorld.maxed().build()) == Filter.Reason.DRINK).count();
 		assertEquals(9, jumps);
+	}
+
+	/** The charts when one value in the game's tables is different. */
+	private static ChartData with(int table, int row, int column, Object value)
+	{
+		List<String[]> lines = new ArrayList<>(TestWorld.TABLES);
+		lines.removeIf(f -> f[0].equals(table + "") && f[1].equals(row + "") && f[2].equals(column + ""));
+		lines.add(new String[]{table + "", row + "", column + "", (value instanceof String ? "s" : "n") + value});
+		return TestWorld.data(lines);
+	}
+
+	/** The row with this number or text in a column. */
+	private static int row(int table, int column, Object value)
+	{
+		return TestWorld.TABLES.stream().filter(f -> f[0].equals(table + "") && f[2].equals(column + "") && f.length > 3 && f[3].substring(1).equals(value + ""))
+			.map(f -> Integer.valueOf(f[1])).findFirst().get();
+	}
+
+	@Test
+	public void followsWhatTheGameSays()
+	{
+		int keel = row(SailingBoatKeel.ID, SailingBoatKeel.COL_NAME, "Adamant keel");
+		Upgrade crystal = TestWorld.DATA.getUpgrades().get(Hazard.CRYSTAL);
+		assertEquals("an adamant keel or better", crystal.getName());
+		assertEquals(66, crystal.getSailing());
+		// there is one for each size of boat, and the easiest counts
+		assertEquals(60, with(SailingBoatKeel.ID, keel, SailingBoatKeel.COL_SAILING_REQUIREMENT, 60).getUpgrades().get(Hazard.CRYSTAL).getSailing());
+
+		int lunar = row(SailingDock.ID, SailingDock.COL_NICE_NAME, "Lunar Isle");
+		assertEquals(80, with(SailingDock.ID, lunar, SailingDock.COL_LEVEL_REQUIRED, 80).getDocks().get(31).getLevel());
+		assertFalse("a quest that is newer than RuneLite", with(SailingDock.ID, lunar, SailingDock.COL_QUEST_REQUIRED, 9999).getDocks().get(31).isOpen(TestWorld.maxed().build()));
+
+		int sarim = row(SailingSea.ID, SailingSea.COL_NAME, "Bay of Sarim");
+		assertEquals(190, TestWorld.DATA.xp("Bay of Sarim"));
+		assertEquals(1710, with(SailingSea.ID, sarim, SailingSea.COL_REQUIRED_LEVEL, 38).xp("Bay of Sarim"));
+		assertEquals("unknown", 0, with(SailingSea.ID, sarim, SailingSea.COL_REQUIRED_LEVEL, 39).xp("Bay of Sarim"));
+
+		int board = row(SailingChartingCore.ID, SailingChartingCore.COL_UNIQUE_ID, 0);
+		assertEquals("the red board", with(SailingChartingCore.ID, board, SailingChartingCore.COL_HINT, "Find the red board.").getChart(0).getPlace());
+	}
+
+	@Test
+	public void leavesOutWhatItDoesNotKnow()
+	{
+		int board = row(SailingChartingCore.ID, SailingChartingCore.COL_UNIQUE_ID, 0);
+		ChartData renumbered = with(SailingChartingCore.ID, board, SailingChartingCore.COL_UNIQUE_ID, 999);
+		assertEquals(357, renumbered.getCharts().size());
+		assertNull(renumbered.getChart(0));
+		assertNull(renumbered.getChart(999));
+		assertEquals("Salvage Station Port Sarim", renumbered.getChart(1).getName());
+		assertNull("another kind of chart", with(SailingChartingCore.ID, board, SailingChartingCore.COL_CHARTING_TYPE, 999).getChart(0));
+	}
+
+	/** Otherwise boats would be sent into it. */
+	@Test
+	public void refusesWaterItCannotTellApart()
+	{
+		byte[] tiles = TestWorld.WATER.toBytes();
+		for (int i = 0; i < tiles.length; i++)
+		{
+			tiles[i] = (byte) ((tiles[i] & 0x7F) == Hazard.KELP.ordinal() + 2 ? 1 : tiles[i] & 0x7F);
+		}
+		assertThrows(IllegalStateException.class, () -> new ChartData(new GameTables(TestWorld.source(TestWorld.TABLES)), TestWorld.OBJECTS, new Water(tiles)));
+	}
+
+	@Test
+	public void findsObjectsOnTheMap()
+	{
+		MapObjects objects = new MapObjects();
+		objects.size(5, 1, 3);
+		WorldPoint bundled = new WorldPoint(100, 100, 0);
+		assertNull(objects.find(5, null));
+		assertEquals("not on the map", 3, objects.find(5, bundled).getHeight());
+		objects.add(5, 300, 300, 3, 1);
+		assertEquals("moved", 300, objects.find(5, bundled).getX());
+		assertEquals(3, objects.find(5, null).getWidth());
+		objects.add(5, 101, 100, 3, 1);
+		assertEquals(101, objects.find(5, bundled).getX());
+		assertNull("could be either", objects.find(5, null));
 	}
 }

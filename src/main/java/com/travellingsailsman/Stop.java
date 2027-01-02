@@ -91,7 +91,6 @@ class Stop
 	{
 		List<Stop> stops = new ArrayList<>();
 		WorldPoint boat = c.getBoat();
-		Drink drink = c.getDrink();
 		if (c.getType() == ChartType.WEATHER)
 		{
 			if (stage == Stage.NONE)
@@ -109,9 +108,9 @@ class Stop
 			boolean released = stage == Stage.DUCK_RELEASED;
 			stops.add(new Stop(c, released ? Kind.DUCK_END : Kind.DUCK, released ? c.getSecond() : boat, c.getSecond()));
 		}
-		else if (drink != null && drink.movesBoat())
+		else if (c.getPort() != null)
 		{
-			stops.add(new Stop(c, Kind.CHART, boat, player.portAfter(drink)));
+			stops.add(new Stop(c, Kind.CHART, boat, player.portAfter(c)));
 		}
 		else
 		{

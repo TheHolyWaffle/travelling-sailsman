@@ -52,7 +52,7 @@ class TravellingSailsmanPanel extends PluginPanel
 	private static final String DONE = "All charted";
 	private static final Color GOLD = new Color(0xFFD21F);
 
-	private final ChartData data;
+	private ChartData data;
 	private final PanelActions actions;
 	private final IntFunction<BufferedImage> icons;
 
@@ -82,13 +82,25 @@ class TravellingSailsmanPanel extends PluginPanel
 	private final Map<Mark, Icon> marks = new EnumMap<>(Mark.class);
 	private final Map<JComponent, String> tooltips = new HashMap<>();
 
-	TravellingSailsmanPanel(ChartData data, PanelActions actions, IntFunction<BufferedImage> icons)
+	TravellingSailsmanPanel(PanelActions actions, IntFunction<BufferedImage> icons)
 	{
-		this.data = data;
 		this.actions = actions;
 		this.icons = icons;
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+		plan.setFont(FontManager.getRunescapeBoldFont());
+		plan.addActionListener(e -> actions.plan());
+		stop.addActionListener(e -> actions.stop());
+		ready.setForeground(Color.WHITE);
+		show(ChartData.NONE);
+	}
+
+	/** Starts over with these charts. */
+	final void show(ChartData data)
+	{
+		this.data = data;
+		removeAll();
+		List.of(types, oceans, oceanCounts, groups, groupCounts, charts, tooltips).forEach(Map::clear);
 
 		JLabel title = new JLabel("Travelling Sailsman");
 		title.setFont(FontManager.getRunescapeBoldFont());
@@ -107,19 +119,15 @@ class TravellingSailsmanPanel extends PluginPanel
 
 		add(heading("Where"));
 		add(left(links()));
-		for (String ocean : ChartData.OCEANS)
+		for (String ocean : data.getRegions().keySet())
 		{
 			add(left(ocean(ocean)));
 		}
 
 		add(Box.createVerticalStrut(12));
-		ready.setForeground(Color.WHITE);
 		add(left(ready));
 		add(left(leftOut));
 		add(Box.createVerticalStrut(6));
-		plan.setFont(FontManager.getRunescapeBoldFont());
-		plan.addActionListener(e -> actions.plan());
-		stop.addActionListener(e -> actions.stop());
 		JPanel buttons = new JPanel(new BorderLayout(4, 0));
 		buttons.setOpaque(false);
 		buttons.add(plan, BorderLayout.CENTER);
@@ -271,7 +279,7 @@ class TravellingSailsmanPanel extends PluginPanel
 	{
 		Map<String, List<Chart>> seas = data.getRegions().get(ocean);
 		JCheckBox box = box(ocean, FontManager.getRunescapeFont());
-		tooltips.put(box, String.format("%,d bonus XP for completing all of it", ChartData.OCEAN_XP.get(ocean)));
+		tooltips.put(box, String.format("%,d bonus XP for completing all of it", data.xp(ocean)));
 		box.addActionListener(e -> toggleSeas(seas.keySet(), box.isSelected()));
 		oceans.put(ocean, box);
 		JPanel list = column();
@@ -284,7 +292,7 @@ class TravellingSailsmanPanel extends PluginPanel
 	{
 		JCheckBox box = box(sea, FontManager.getRunescapeSmallFont());
 		int level = charts.stream().mapToInt(Chart::getLevel).max().orElse(1);
-		tooltips.put(box, String.format("Completing it needs level %d and gives %,d bonus XP", level, data.getGroupXp().get(sea)));
+		tooltips.put(box, String.format("Completing it needs level %d and gives %,d bonus XP", level, data.xp(sea)));
 		box.addActionListener(e -> toggleSeas(Set.of(sea), box.isSelected()));
 		groups.put(sea, box);
 		JPanel list = column();
@@ -577,7 +585,8 @@ class TravellingSailsmanPanel extends PluginPanel
 		}
 		for (Hazard h : Hazard.values())
 		{
-			need(h.getGear(), h.getLabel() + ". " + h.getHow() + ".", water.stream().filter(c -> c.getHazard() == h).collect(Collectors.toList()));
+			Upgrade u = data.getUpgrades().get(h);
+			need(u.getName(), h.getLabel() + ". " + u.how() + ".", water.stream().filter(c -> c.getHazard() == h).collect(Collectors.toList()));
 		}
 		for (BoatSize max : BoatSize.values())
 		{

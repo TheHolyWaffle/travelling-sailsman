@@ -91,11 +91,6 @@ class RoutePlanner
 			{
 				points.add(c.getSecond());
 			}
-			Drink d = c.getDrink();
-			if (d != null && d.movesBoat())
-			{
-				points.add(new WorldPoint(d.getPortX(), d.getPortY(), 0));
-			}
 		}
 		docks = data.getDocks();
 		docks.values().forEach(d -> points.add(d.getMooring()));
@@ -193,7 +188,7 @@ class RoutePlanner
 			return Map.of();
 		}
 		fill(IntStream.concat(IntStream.of(map.nearest(start)), IntStream.concat(p.getSpares().stream().map(Boat::getPort).filter(docks::containsKey).mapToInt(Integer::intValue),
-			Shipwright.open(p).stream().mapToInt(Shipwright::getDock)).map(d -> map.nearest(docks.get(d).getMooring()))), p.getUnsafe(), cancelled);
+			Shipwright.open(p, docks).stream().mapToInt(Shipwright::getDock)).map(d -> map.nearest(docks.get(d).getMooring()))), p.getUnsafe(), cancelled);
 		List<List<Boat>> choices = new ArrayList<>();
 		for (Stop s : small)
 		{
@@ -275,7 +270,7 @@ class RoutePlanner
 		{
 			swaps.add(new Swap(docks.get(boat.getPort()), boat, p.getSlot(), null, false));
 		}
-		Shipwright.open(p).stream().filter(w -> w.getDock() != boat.getPort())
+		Shipwright.open(p, docks).stream().filter(w -> w.getDock() != boat.getPort())
 			.forEach(w -> swaps.add(new Swap(docks.get(w.getDock()), boat, p.getSlot(), boat.getPort() == Boat.BOTTLED ? null : w, false)));
 		return swaps;
 	}

@@ -158,7 +158,7 @@ class Filter
 		}
 		if (p.isGearKnown() && c.getHazard() != null && (p.getUnsafe() & c.getHazard().bit()) != 0)
 		{
-			needs.add(c.getHazard().getGear() + " on your boat");
+			needs.add(c.getUpgrade().getName() + " on your boat");
 		}
 		if (p.isTooBig(c))
 		{

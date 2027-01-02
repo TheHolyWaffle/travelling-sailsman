@@ -124,7 +124,7 @@ public class RoutePlannerTest
 		two.addAll(Stop.of(near, Stop.Stage.NONE, player));
 		Route r = PLANNER.build(martini.getBoat(), two, 0);
 		assertTrue("second leg should start at Rellekka: " + r.getLegs().get(1).getTiles(), r.getLegs().get(1).getTiles() < 150);
-		assertEquals(PlayerState.PORT_SARIM, TestWorld.maxed().level(50).build().portAfter(Drink.FISHIER_STOUT));
+		assertEquals(PlayerState.PORT_SARIM, TestWorld.maxed().level(50).build().portAfter(TestWorld.DATA.getChart(Drink.FISHIER_STOUT.getChart())));
 	}
 
 	/** Both are reached from the same landing; the village is on the way to the tree. */

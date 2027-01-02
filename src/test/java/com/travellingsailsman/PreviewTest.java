@@ -178,7 +178,8 @@ public class PreviewTest
 		BufferedImage[] out = new BufferedImage[1];
 		SwingUtilities.invokeAndWait(() ->
 		{
-			TravellingSailsmanPanel panel = new TravellingSailsmanPanel(TestWorld.DATA, actions, id -> icon(id));
+			TravellingSailsmanPanel panel = new TravellingSailsmanPanel(actions, id -> icon(id));
+			panel.show(TestWorld.DATA);
 			panel.update(o);
 			opened.stream().filter(row -> !row.equals("+need")).forEach(row -> press(panel, row));
 			if (opened.contains("+need"))

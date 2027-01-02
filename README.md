@@ -56,10 +56,13 @@ With [Shortest Path](https://github.com/Skretzo/shortest-path) installed, planni
 
 ## Data
 
-Everything the plugin knows about charts comes from two places: the game's own files and the [OSRS Wiki](https://oldschool.runescape.wiki/) (CC BY-NC-SA 3.0). To rebuild it after a game update, start the game once and run:
+The plugin reads as much as it can from the game itself each time the client starts, so it changes along with the game:
+
+- from the map files: where the water is, what stands in it, where it is dangerous, and where oddities, gangplanks and buoys are
+- from the game's tables: every chart's type, level, directions, sea and ocean, the docks with the level and quest they need, and what a boat needs for dangerous water
+
+The rest is bundled, because the client doesn't have it: where the other charts are, names, riddle answers, boat limits, XP, where aggressive sea creatures live, and which object, NPC or bottle belongs to a chart. That comes from the [OSRS Wiki](https://oldschool.runescape.wiki/) (CC BY-NC-SA 3.0) and from RuneLite's names for things. To rebuild it after a game update, start the game once and run:
 
     ./gradlew -p tools run
 
-From the wiki it fetches where each chart is, levels, riddle answers, XP and where aggressive sea creatures live. From the game's files it reads directions, docks, hazards and the object or NPC of each chart. It stops if the two don't fit together.
-
-Where the water is, what stands in it and where it is dangerous is not part of this. The plugin reads that from the map files of the game itself each time the client starts, so it changes along with the game.
+This also writes what the client would tell to the test resources, so the tests show whether everything still fits together. Until then, the plugin leaves out charts it doesn't know or can't find, and says so in the log.

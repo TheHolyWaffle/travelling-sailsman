@@ -104,7 +104,7 @@ class Overview
 		}
 		Set<Integer> after = new HashSet<>(player.getCompleted());
 		after.addAll(planned);
-		int xp = planned.stream().mapToInt(id -> data.getCharts().get(id).getType().getXp()).sum();
+		int xp = planned.stream().mapToInt(id -> data.getChart(id).getType().getXp()).sum();
 		boolean everything = true;
 		for (Map.Entry<String, Map<String, List<Chart>>> ocean : data.getRegions().entrySet())
 		{
@@ -118,13 +118,13 @@ class Overview
 				touched |= mine;
 				if (finished && mine)
 				{
-					xp += data.getGroupXp().get(group.getKey());
+					xp += data.xp(group.getKey());
 				}
 			}
 			everything &= whole;
 			if (whole && touched)
 			{
-				xp += ChartData.OCEAN_XP.get(ocean.getKey());
+				xp += data.xp(ocean.getKey());
 			}
 		}
 		return everything ? xp + 100_000 : xp;

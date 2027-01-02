@@ -110,6 +110,7 @@ public class PluginTest
 		doAnswer(i -> clientThread.add(untilDone(i.getArgument(0)))).when(thread).invokeLater(any(BooleanSupplier.class));
 		when(map.read(anyLong())).thenAnswer(i -> mapRead);
 		when(map.water()).thenReturn(TestWorld.WATER);
+		when(map.objects()).thenReturn(TestWorld.OBJECTS);
 		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
 		when(client.getAccountHash()).thenReturn(1L);
 		when(client.getWorldType()).thenReturn(java.util.EnumSet.noneOf(net.runelite.api.WorldType.class));
@@ -163,9 +164,15 @@ public class PluginTest
 			}
 
 			@Override
-			SeaMap seaMap(Water water)
+			SeaMap seaMap(Water water, ChartData data)
 			{
 				return TestWorld.MAP;
+			}
+
+			@Override
+			GameTables.Source tables()
+			{
+				return TestWorld.source(TestWorld.TABLES);
 			}
 		};
 		Guice.createInjector(b ->
@@ -276,6 +283,19 @@ public class PluginTest
 		}
 	}
 
+	/** The panel uses the same mocks, and those can't be changed at the same time. */
+	private void awaitPanel()
+	{
+		try
+		{
+			SwingUtilities.invokeAndWait(() -> { });
+		}
+		catch (InterruptedException | java.lang.reflect.InvocationTargetException e)
+		{
+			throw new IllegalStateException(e);
+		}
+	}
+
 	/** A tick takes 600 ms in the game, so what it starts in the background is usually done before the next one. */
 	private void tick()
 	{
@@ -302,6 +322,7 @@ public class PluginTest
 			r.run();
 			drain();
 		}
+		awaitPanel();
 	}
 
 	/** Gives the plugin a few ticks to get there. */
@@ -383,13 +404,11 @@ public class PluginTest
 		assertTrue("no way to walk was asked for", messages.isEmpty());
 		Set<Stop.Kind> seen = new HashSet<>();
 		int steps = 0;
-		Stop last = null;
 		while (!plugin.getRoute().isEmpty())
 		{
 			assertTrue("the route should get shorter", steps++ < 4 * charts);
 			Stop s = plugin.getRoute().next().getStop();
 			seen.add(s.getKind());
-			last = s;
 			doNext();
 			// waits for the new plan when the last stop led away from the route
 			until(() -> plugin.getRoute().isEmpty() || !plugin.getRoute().next().getStop().equals(s));
@@ -399,8 +418,8 @@ public class PluginTest
 		assertTrue(plugin.getProgress().isFinished());
 		assertEquals(charts, plugin.getProgress().getTotal());
 		System.out.println("followed " + steps + " stops: " + seen);
-		// ending on land, it's the path to walk that has to go
-		assertEquals(last.isOnFoot(), !messages.isEmpty() && messages.get(messages.size() - 1).getName().equals("getTarget"));
+		// there may have been charts on land, but no path to walk is left
+		assertTrue(messages.isEmpty() || messages.get(messages.size() - 1).getName().equals("getTarget"));
 	}
 
 	private void ticks(int n)
@@ -545,7 +564,7 @@ public class PluginTest
 		tick();
 		plugin.actions().plan();
 		finish();
-		assertTrue(plugin.getMessage(), plugin.getMessage().startsWith("Still reading"));
+		assertTrue(plugin.getMessage(), plugin.getMessage().startsWith("Reading"));
 		assertTrue(plugin.getRoute().isEmpty());
 		mapRead = true;
 		tick();

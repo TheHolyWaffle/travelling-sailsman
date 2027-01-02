@@ -42,11 +42,20 @@ public class GameMap
 	private final BitSet pools = new BitSet(tiles.length);
 	/** The regions still to read. */
 	private final BitSet left = new BitSet();
+	private final MapObjects found = new MapObjects();
+	private final Set<Integer> wanted;
 
-	public GameMap(IndexDataBase config, IndexDataBase maps)
+	/** @param wanted the objects to remember the places of */
+	public GameMap(IndexDataBase config, IndexDataBase maps, Set<Integer> wanted)
 	{
 		this.config = config;
 		this.maps = maps;
+		this.wanted = wanted;
+		for (int id : wanted)
+		{
+			int size = object(id);
+			found.size(id, size >> 8 & 0xFF, size & 0xFF);
+		}
 		for (int id : config.getFileIds(OVERLAYS))
 		{
 			kinds[id] = kind(config.loadData(OVERLAYS, id));
@@ -106,6 +115,12 @@ public class GameMap
 		return water;
 	}
 
+	/** The places of the wanted objects, once everything has been read. */
+	public MapObjects objects()
+	{
+		return found;
+	}
+
 	private void read(int baseX, int baseY, ByteBuffer ground, ByteBuffer things)
 	{
 		boolean[] bridge = new boolean[REGION_SIZE * REGION_SIZE];
@@ -162,23 +177,27 @@ public class GameMap
 
 	private void place(int id, int shape, int turned, int x, int y)
 	{
+		if (wanted.contains(id))
+		{
+			int size = object(id);
+			int a = size >> 8 & 0xFF;
+			int b = size & 0xFF;
+			found.add(id, x, y, turned == 0 ? a : b, turned == 0 ? b : a);
+		}
 		// not what hangs on a wall, and no roofs
 		if (shape >= 4 && shape <= 8 || shape > 11 && shape != 22)
 		{
 			return;
 		}
-		if (objects[id] == 0)
-		{
-			objects[id] = object(config.loadData(OBJECTS, id));
-		}
-		int solid = objects[id] >> 16;
+		int object = object(id);
+		int solid = object >> 16;
 		boolean pool = POOLS.contains(id);
 		if (!pool && (solid == NO || shape == 22 && solid != FLOOR))
 		{
 			return;
 		}
-		int a = objects[id] >> 8 & 0xFF;
-		int b = objects[id] & 0xFF;
+		int a = object >> 8 & 0xFF;
+		int b = object & 0xFF;
 		int width = shape < 9 ? 1 : turned == 0 ? a : b;
 		int height = shape < 9 ? 1 : turned == 0 ? b : a;
 		for (int i = x; i < x + width; i++)
@@ -191,6 +210,16 @@ public class GameMap
 				}
 			}
 		}
+	}
+
+	/** See {@link #objects}. */
+	private int object(int id)
+	{
+		if (objects[id] == 0)
+		{
+			objects[id] = object(config.loadData(OBJECTS, id));
+		}
+		return objects[id];
 	}
 
 	/** Which kind of water this ground is: textured, and blue on the minimap or greenish when fetid. */
