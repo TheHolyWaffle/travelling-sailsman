@@ -103,26 +103,27 @@ class DangerOverlay extends Overlay
 		Path2D border = new Path2D.Float();
 		for (int x = 0; x < cols; x++)
 		{
-			for (int y = 0; y < rows; y++)
+			// where the squares on top of each other started
+			int start = -1;
+			for (int y = 0; y <= rows; y++)
 			{
-				if (!danger[x + 1][y + 1])
+				// what is behind the camera can't be drawn
+				boolean shown = y < rows && danger[x + 1][y + 1]
+					&& corners[x][y] != null && corners[x + 1][y] != null && corners[x + 1][y + 1] != null && corners[x][y + 1] != null;
+				if (!shown)
 				{
+					if (start >= 0)
+					{
+						strip(area, corners, x, start, y);
+						start = -1;
+					}
 					continue;
 				}
+				start = start < 0 ? y : start;
 				Point2D a = corners[x][y];
 				Point2D b = corners[x + 1][y];
 				Point2D c = corners[x + 1][y + 1];
 				Point2D d = corners[x][y + 1];
-				// what is behind the camera can't be drawn
-				if (a == null || b == null || c == null || d == null)
-				{
-					continue;
-				}
-				area.moveTo(a.getX(), a.getY());
-				area.lineTo(b.getX(), b.getY());
-				area.lineTo(c.getX(), c.getY());
-				area.lineTo(d.getX(), d.getY());
-				area.closePath();
 				edge(border, a, b, danger[x + 1][y]);
 				edge(border, b, c, danger[x + 2][y + 1]);
 				edge(border, c, d, danger[x + 1][y + 2]);
@@ -135,6 +136,21 @@ class DangerOverlay extends Overlay
 		g.setColor(color);
 		g.setStroke(new BasicStroke(1));
 		g.draw(border);
+	}
+
+	/** Squares on top of each other as one shape, which is much faster to fill. With all their corners, as those don't lie exactly on a line. */
+	private static void strip(Path2D area, Point2D[][] corners, int x, int from, int to)
+	{
+		area.moveTo(corners[x][from].getX(), corners[x][from].getY());
+		for (int y = from; y <= to; y++)
+		{
+			area.lineTo(corners[x + 1][y].getX(), corners[x + 1][y].getY());
+		}
+		for (int y = to; y > from; y--)
+		{
+			area.lineTo(corners[x][y].getX(), corners[x][y].getY());
+		}
+		area.closePath();
 	}
 
 	private static void edge(Path2D border, Point2D from, Point2D to, boolean inside)
