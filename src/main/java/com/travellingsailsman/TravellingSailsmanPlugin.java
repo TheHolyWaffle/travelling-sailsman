@@ -266,7 +266,7 @@ public class TravellingSailsmanPlugin extends Plugin
 			}
 			catch (RuntimeException e)
 			{
-				unreadable(e);
+				unreadable(worker, e);
 				return true;
 			}
 			worker.execute(() ->
@@ -288,20 +288,23 @@ public class TravellingSailsmanPlugin extends Plugin
 				}
 				catch (RuntimeException e)
 				{
-					unreadable(e);
+					unreadable(worker, e);
 				}
 			});
 			return true;
 		});
 	}
 
-	private void unreadable(RuntimeException e)
+	private void unreadable(ExecutorService worker, RuntimeException e)
 	{
 		log.warn("Can't read the game's files", e);
 		clientThread.invoke(() ->
 		{
-			message = "Can't read the game's map, so this plugin needs an update";
-			publish();
+			if (!worker.isShutdown())
+			{
+				message = "Can't read the game's map, so this plugin needs an update";
+				publish();
+			}
 		});
 	}
 
@@ -360,8 +363,9 @@ public class TravellingSailsmanPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		// stops what the worker is doing
 		generation.incrementAndGet();
-		worker.shutdown();
+		ExecutorService worker = this.worker;
 		toolbar.removeNavigation(button);
 		overlayManager.remove(mapOverlay);
 		overlayManager.remove(sceneOverlay);
@@ -371,15 +375,18 @@ public class TravellingSailsmanPlugin extends Plugin
 		overlayManager.remove(minimapOverlay);
 		overlayManager.remove(itemOverlay);
 		overlayManager.remove(dialogOverlay);
-		guide = Guide.UNKNOWN;
-		items = Set.of();
-		route = Route.EMPTY;
-		planner = null;
-		pilot = null;
-		objects.clear();
-		npcs.clear();
+		// a game tick may be using all of this right now, or ask for more work until then
 		clientThread.invoke(() ->
 		{
+			worker.shutdown();
+			generation.incrementAndGet();
+			guide = Guide.UNKNOWN;
+			items = Set.of();
+			route = Route.EMPTY;
+			planner = null;
+			pilot = null;
+			objects.clear();
+			npcs.clear();
 			courseOverlay.release();
 			data = ChartData.NONE;
 			byObject.clear();

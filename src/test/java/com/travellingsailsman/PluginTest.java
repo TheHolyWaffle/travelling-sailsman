@@ -557,6 +557,24 @@ public class PluginTest
 	}
 
 	@Test
+	public void canStopDuringATick()
+	{
+		plan();
+		// asked halfway a tick, while RuneLite stops plugins on another thread
+		when(config.hintArrow()).thenAnswer(i ->
+		{
+			plugin.shutDown();
+			return true;
+		});
+		plugin.onGameTick(new GameTick());
+		finish();
+		assertTrue(plugin.getRoute().isEmpty());
+		plugin.onGameTick(new GameTick());
+		finish();
+		assertTrue(plugin.getRoute().isEmpty());
+	}
+
+	@Test
 	public void saysWhenTheMapIsNotThereYet()
 	{
 		plugin.shutDown();
