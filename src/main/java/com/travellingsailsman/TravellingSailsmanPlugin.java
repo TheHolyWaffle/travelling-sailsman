@@ -1,5 +1,7 @@
 package com.travellingsailsman;
 
+import com.google.common.collect.ArrayListMultimap;
+import com.google.common.collect.ListMultimap;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
@@ -23,7 +25,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -143,8 +144,8 @@ public class TravellingSailsmanPlugin extends Plugin
 	@Getter private final Map<Chart, GameObject> objects = new ConcurrentHashMap<>();
 	@Getter private final Map<Chart, NPC> npcs = new ConcurrentHashMap<>();
 
-	private final Map<Integer, List<Chart>> byObject = new HashMap<>();
-	private final Map<Integer, List<Chart>> byNpc = new HashMap<>();
+	private final ListMultimap<Integer, Chart> byObject = ArrayListMultimap.create();
+	private final ListMultimap<Integer, Chart> byNpc = ArrayListMultimap.create();
 	private final AtomicInteger generation = new AtomicInteger();
 	private ExecutorService worker;
 	/** These are null until the game's files have been read. */
@@ -319,7 +320,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		this.planner = planner;
 		for (Chart c : data.getCharts())
 		{
-			(c.getObjectId() > 0 ? byObject : byNpc).computeIfAbsent(Math.max(c.getObjectId(), c.getNpcId()), k -> new ArrayList<>()).add(c);
+			(c.getObjectId() > 0 ? byObject : byNpc).put(Math.max(c.getObjectId(), c.getNpcId()), c);
 		}
 		Arrays.stream(ChartType.values()).map(ChartType::getQuest).forEach(quests::add);
 		data.getDocks().values().stream().map(Dock::getQuest).filter(Objects::nonNull).forEach(quests::add);
@@ -1376,10 +1377,6 @@ public class TravellingSailsmanPlugin extends Plugin
 		String hint = boardingHint();
 		boolean moved = !Objects.equals(hint, boarding);
 		boarding = hint;
-		if (changedItems && !dirty && !boarded && !moved)
-		{
-			publish();
-		}
 		if (dirty || boarded || moved)
 		{
 			refreshPlayer();
@@ -1388,6 +1385,10 @@ public class TravellingSailsmanPlugin extends Plugin
 			{
 				plan(true);
 			}
+			publish();
+		}
+		else if (changedItems)
+		{
 			publish();
 		}
 		if (aboard && !route.isEmpty() && player != null && (drawnFrom == null || drawnFrom.distanceTo2D(boat) >= 6) && relaying != generation.get() && !planning)
@@ -1665,20 +1666,17 @@ public class TravellingSailsmanPlugin extends Plugin
 	/** The chart of this type the player must be working on, going by where they are. */
 	private Chart nearest(ChartType type)
 	{
-		WorldPoint here = locateBoat();
-		if (here == null)
-		{
-			here = client.getLocalPlayer() == null ? null : client.getLocalPlayer().getWorldLocation();
-		}
-		if (here == null)
-		{
-			return null;
-		}
-		WorldPoint at = here;
-		return data.getCharts().stream()
-			.filter(c -> c.getType() == type && client.getVarbitValue(c.getVarbit()) == 0 && c.getLocation().distanceTo2D(at) < 40)
-			.min(Comparator.comparingInt(c -> c.getLocation().distanceTo2D(at)))
-			.orElse(null);
+		WorldPoint boat = locateBoat();
+		Player me = client.getLocalPlayer();
+		WorldPoint at = boat != null ? boat : me == null ? null : me.getWorldLocation();
+		return at == null ? null
+			: closest(data.getCharts().stream().filter(c -> c.getType() == type && client.getVarbitValue(c.getVarbit()) == 0), at, 39).orElse(null);
+	}
+
+	/** @param within the most tiles it can be away */
+	private static Optional<Chart> closest(Stream<Chart> charts, WorldPoint at, int within)
+	{
+		return charts.filter(c -> c.getLocation().distanceTo2D(at) <= within).min(Comparator.comparingInt(c -> c.getLocation().distanceTo2D(at)));
 	}
 
 	// ---- objects to highlight ----
@@ -1707,24 +1705,16 @@ public class TravellingSailsmanPlugin extends Plugin
 		npcs.values().remove(e.getNpc());
 	}
 
+	// several charts share the same object, so the location decides which one it is
+
 	private void track(GameObject o)
 	{
-		match(byObject.get(o.getId()), o.getWorldLocation(), c -> objects.put(c, o));
+		closest(byObject.get(o.getId()).stream(), o.getWorldLocation(), 10).ifPresent(c -> objects.put(c, o));
 	}
 
 	private void track(NPC n)
 	{
-		match(byNpc.get(n.getId()), n.getWorldLocation(), c -> npcs.put(c, n));
-	}
-
-	/** Several charts share the same object, so the location decides which one it is. */
-	private static void match(List<Chart> candidates, WorldPoint at, Consumer<Chart> found)
-	{
-		if (candidates != null)
-		{
-			candidates.stream().filter(c -> c.getLocation().distanceTo2D(at) <= 10)
-				.min(Comparator.comparingInt(c -> c.getLocation().distanceTo2D(at))).ifPresent(found);
-		}
+		closest(byNpc.get(n.getId()).stream(), n.getWorldLocation(), 10).ifPresent(c -> npcs.put(c, n));
 	}
 
 	/** Finds what was already there when the plugin was turned on. */
