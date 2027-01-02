@@ -7,8 +7,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
@@ -301,7 +304,7 @@ class Pilot
 		private final int[][][] steps = new int[EFFORT.length][Hull.HEADINGS][];
 		/** How far that is in tiles. */
 		private final double[][] lengths = new double[EFFORT.length][Hull.HEADINGS];
-		/** By heading, in half steps: the one in between is for turning. */
+		/** By heading, in half steps: the one in between is for turning. The furthest points first. */
 		private final double[][] hull = new double[Hull.HEADINGS * 2][];
 		private final int reach;
 		/** The south-western corner of the tiles that are looked at. */
@@ -356,7 +359,7 @@ class Pilot
 					lengths[move][d] = Math.hypot(steps[move][d][0], steps[move][d][1]) / 4;
 				}
 			}
-			Arrays.setAll(hull, d -> shape.points(d / 2.0, attempt == 0 ? MARGIN : TIGHT));
+			Arrays.setAll(hull, d -> furthestFirst(shape.points(d / 2.0, attempt == 0 ? MARGIN : TIGHT)));
 			reach = (int) Math.ceil(shape.reach() + MARGIN) + 1;
 			startX = (int) Math.floor(from.getX() * 4);
 			startY = (int) Math.floor(from.getY() * 4);
@@ -411,6 +414,13 @@ class Pilot
 			{
 				Arrays.fill(tileOf, place[i], place[i + 1], i);
 			}
+		}
+
+		private double[] furthestFirst(double[] points)
+		{
+			return IntStream.range(0, points.length / 2).boxed()
+				.sorted(Comparator.comparingDouble(i -> -Math.max(Math.abs(points[i * 2]), Math.abs(points[i * 2 + 1]))))
+				.flatMapToDouble(i -> DoubleStream.of(points[i * 2], points[i * 2 + 1])).toArray();
 		}
 
 		/** What comes after the goal, such as the way a duck swims, doesn't matter. */
@@ -796,11 +806,31 @@ class Pilot
 			double y = (qy + restY) / 4;
 			double[] points = hull[halfHeading];
 			int touching = 0;
+			double open = open(qx, qy);
 			for (int i = 0; i < points.length && touching <= most; i += 2)
 			{
+				if (Math.abs(points[i]) < open && Math.abs(points[i + 1]) < open)
+				{
+					// and so are the others, which are closer
+					break;
+				}
 				touching += water.isOpen((int) Math.floor(x + points[i]), (int) Math.floor(y + points[i + 1])) ? 0 : 1;
 			}
 			return touching;
+		}
+
+		/** How far from here there is nothing but open water for sure. */
+		private double open(int qx, int qy)
+		{
+			int i = tileAt(qx, qy);
+			if (i < 0)
+			{
+				return 0;
+			}
+			int x = tile[i] % w;
+			int y = tile[i] / w;
+			// what is outside of the area isn't counted as room, and a bit less because of rounding
+			return Math.min(room[tile[i]] - 1, Math.min(Math.min(x, w - 1 - x), Math.min(y, h - 1 - y))) - 0.001;
 		}
 
 		/** Back from where the boat arrived, with only the points where it changes direction. */
