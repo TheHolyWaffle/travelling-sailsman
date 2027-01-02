@@ -34,6 +34,6 @@ class Boat
 	/** Whether this boat is small enough for a chart, and can handle the water there. */
 	boolean canChart(Chart c)
 	{
-		return (!c.isBoatRequired() || size.compareTo(c.getMaxBoat()) <= 0) && (c.getHazard() == null || (unsafe & c.getHazard().bit()) == 0);
+		return (!c.isBoatRequired() || size.compareTo(c.getMaxBoat()) <= 0) && c.isSafe(unsafe);
 	}
 }

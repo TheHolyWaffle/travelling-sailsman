@@ -84,7 +84,7 @@ class Filter
 		{
 			return null;
 		}
-		if (c.getHazard() != null && (p.getUnsafe() & c.getHazard().bit()) != 0)
+		if (!c.isSafe(p.getUnsafe()))
 		{
 			return Reason.GEAR;
 		}
@@ -144,7 +144,7 @@ class Filter
 		{
 			return needs;
 		}
-		if (p.isGearKnown() && c.getHazard() != null && (p.getUnsafe() & c.getHazard().bit()) != 0)
+		if (p.isGearKnown() && !c.isSafe(p.getUnsafe()))
 		{
 			needs.add(c.getUpgrade().getName() + " on your boat");
 		}

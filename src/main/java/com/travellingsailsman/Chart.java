@@ -71,6 +71,12 @@ class Chart
 		return location.getY() > 5000;
 	}
 
+	/** @param unsafe bit set of the hazards a boat can't handle */
+	boolean isSafe(int unsafe)
+	{
+		return hazard == null || (unsafe & hazard.bit()) == 0;
+	}
+
 	boolean onFoot()
 	{
 		return !boat.equals(location);
