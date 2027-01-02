@@ -1420,7 +1420,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	{
 		ItemContainer c = client.getItemContainer(container);
 		return c == null ? Set.of() : Arrays.stream(c.getItems()).map(Item::getId)
-			.filter(id -> Tool.ITEMS.contains(id) || data.isBottle(id)).collect(Collectors.toSet());
+			.filter(id -> Tool.isTool(id) || data.isBottle(id)).collect(Collectors.toSet());
 	}
 
 	/** What to do at this stop, given what the player has. */
