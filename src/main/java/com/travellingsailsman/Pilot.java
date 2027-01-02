@@ -324,6 +324,8 @@ class Pilot
 		/** About how far it still is from each tile, never more than it really is. */
 		private final float[] left;
 		private final boolean[] arrived;
+		/** How far each tile is from the goal. */
+		private final double[] away;
 		/** Where the boat was found to have room, by place in quarter tiles and half heading, and where that was looked up. */
 		private final BitSet free = new BitSet();
 		private final BitSet known = new BitSet();
@@ -388,6 +390,8 @@ class Pilot
 				toll[i] = (float) map.toll(x0 + t % w, y0 + t / w, how.getHazards()) * (spare < SHORE.length ? SHORE[spare] : 1) * (followed != null && followed[t] < 0 ? CHANGE : 1);
 			}
 			arrived = new boolean[n];
+			away = new double[n];
+			Arrays.setAll(away, i -> goal.distance(x0 + tile[i] % w + 0.5, y0 + tile[i] / w + 0.5));
 			left = new float[n];
 			place = new int[n + 1];
 			int places = 0;
@@ -495,7 +499,7 @@ class Pilot
 			Heap heap = new Heap();
 			for (int i = 0; i < tile.length; i++)
 			{
-				arrived[i] = goal.distance(x0 + tile[i] % w + 0.5, y0 + tile[i] / w + 0.5) <= range;
+				arrived[i] = away[i] <= range;
 				if (arrived[i])
 				{
 					left[i] = 0;
@@ -594,7 +598,7 @@ class Pilot
 				}
 				here.done[k] = true;
 				int i = tileOf[s / STATES];
-				double further = arrived[i] ? 0 : goal.distance(x0 + tile[i] % w + 0.5, y0 + tile[i] / w + 0.5) - range;
+				double further = arrived[i] ? 0 : away[i] - range;
 				if (further < missing)
 				{
 					missing = further;
