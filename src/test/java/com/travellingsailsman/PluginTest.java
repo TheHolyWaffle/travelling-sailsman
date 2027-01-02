@@ -654,6 +654,7 @@ public class PluginTest
 		restartWithoutMap();
 		sailTo(weather.getLocation());
 		hold(ItemID.SAILING_CHARTING_WEATHER_STATION_EMPTY);
+		sailTo(PlayerState.PORT_SARIM);
 		mapRead = true;
 		tick();
 		plan();
@@ -679,6 +680,7 @@ public class PluginTest
 		restartWithoutMap();
 		sailTo(duck.getLocation());
 		releaseDuck();
+		sailTo(PlayerState.PORT_SARIM);
 		mapRead = true;
 		tick();
 		plan();

@@ -183,8 +183,9 @@ public class TravellingSailsmanPlugin extends Plugin
 	private Chart station;
 	private Stop.Stage stationStage = Stop.Stage.NONE;
 	private Chart duck;
-	/** A duck was released before we knew the charts. */
-	private boolean duckReleased;
+	/** Where a duck was released or a station collected before we knew the charts, or null. */
+	private WorldPoint duckAt;
+	private WorldPoint stationAt;
 	/** The {@link #generation} for which a new line is being looked for, or -1. */
 	private int laying = -1;
 	/** What the line was drawn for, and the same for when the boat isn't boosted. */
@@ -335,12 +336,13 @@ public class TravellingSailsmanPlugin extends Plugin
 			ItemContainer inventory = client.getItemContainer(InventoryID.INV);
 			if (inventory != null)
 			{
-				checkStation(inventory);
+				checkStation(inventory, stationAt == null ? here() : stationAt);
+				stationAt = null;
 			}
-			if (duckReleased)
+			if (duckAt != null)
 			{
-				duck = nearest(ChartType.CURRENT_DUCK);
-				duckReleased = false;
+				duck = nearest(ChartType.CURRENT_DUCK, duckAt);
+				duckAt = null;
 			}
 			scan();
 		}
@@ -427,7 +429,8 @@ public class TravellingSailsmanPlugin extends Plugin
 		station = null;
 		stationStage = Stop.Stage.NONE;
 		duck = null;
-		duckReleased = false;
+		duckAt = null;
+		stationAt = null;
 		goals.clear();
 	}
 
@@ -1579,15 +1582,24 @@ public class TravellingSailsmanPlugin extends Plugin
 	@Subscribe
 	public void onItemContainerChanged(ItemContainerChanged e)
 	{
-		if (e.getContainerId() != InventoryID.INV || data == ChartData.NONE)
+		if (e.getContainerId() != InventoryID.INV)
 		{
 			return;
 		}
-		checkStation(e.getItemContainer());
+		if (data == ChartData.NONE)
+		{
+			stationAt = stationStage(e.getItemContainer()) == Stop.Stage.NONE ? null : stationAt == null ? here() : stationAt;
+			return;
+		}
+		checkStation(e.getItemContainer(), here());
 	}
 
-	/** Looks at whether the player has a weather station, and remembers which chart it is for. */
-	private void checkStation(ItemContainer inventory)
+	/**
+	 * Looks at whether the player has a weather station, and remembers which chart it is for.
+	 *
+	 * @param at where they got it if they do
+	 */
+	private void checkStation(ItemContainer inventory, WorldPoint at)
 	{
 		Stop.Stage stage = stationStage(inventory);
 		// one that was remembered can be gone
@@ -1601,7 +1613,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		else if (station == null)
 		{
-			station = nearest(ChartType.WEATHER);
+			station = nearest(ChartType.WEATHER, at);
 			Stop next = route.nextStop();
 			if (station == null && next != null && next.getKind() == Stop.Kind.COLLECT)
 			{
@@ -1642,8 +1654,8 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		if ((e.getType() == ChatMessageType.GAMEMESSAGE || e.getType() == ChatMessageType.SPAM) && e.getMessage().contains("You release your current duck"))
 		{
-			duck = nearest(ChartType.CURRENT_DUCK);
-			duckReleased = data == ChartData.NONE;
+			duckAt = data == ChartData.NONE ? here() : null;
+			duck = nearest(ChartType.CURRENT_DUCK, here());
 			dirty = true;
 		}
 	}
@@ -1685,14 +1697,19 @@ public class TravellingSailsmanPlugin extends Plugin
 		return (to.getX() - from.getX()) / (double) Perspective.LOCAL_TILE_SIZE + "," + (to.getY() - from.getY()) / (double) Perspective.LOCAL_TILE_SIZE;
 	}
 
-	/** The chart of this type the player must be working on, going by where they are. */
-	private Chart nearest(ChartType type)
+	/** The chart of this type the player must be working on, going by where they were. */
+	private Chart nearest(ChartType type, WorldPoint at)
+	{
+		return at == null ? null
+			: closest(data.getCharts().stream().filter(c -> c.getType() == type && client.getVarbitValue(c.getVarbit()) == 0), at, 39).orElse(null);
+	}
+
+	/** Where the boat is, or the player when they are ashore. Null when unknown. */
+	private WorldPoint here()
 	{
 		WorldPoint boat = locateBoat();
 		Player me = client.getLocalPlayer();
-		WorldPoint at = boat != null ? boat : me == null ? null : me.getWorldLocation();
-		return at == null ? null
-			: closest(data.getCharts().stream().filter(c -> c.getType() == type && client.getVarbitValue(c.getVarbit()) == 0), at, 39).orElse(null);
+		return boat != null ? boat : me == null ? null : me.getWorldLocation();
 	}
 
 	/** @param within the most tiles it can be away */
