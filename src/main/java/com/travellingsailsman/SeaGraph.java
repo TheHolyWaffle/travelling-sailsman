@@ -173,6 +173,13 @@ class SeaGraph
 	/** Whether water joins two nodes without leaving the box around their cells. */
 	private boolean connected(int a, int b)
 	{
+		int dx = (b % COLS - a % COLS) * CELL + (node[b] & 3) - (node[a] & 3);
+		int dy = (b / COLS - a / COLS) * CELL + (node[b] >> 2 & 3) - (node[a] >> 2 & 3);
+		if ((node[a] & node[b] & 0x30) == 0x30 && Math.min(Math.abs(dx), Math.abs(dy)) < 7)
+		{
+			// the three tiles of water on every side of both meet, as they are seven tiles apart at most
+			return true;
+		}
 		int x0 = Math.min(a % COLS, b % COLS) * CELL;
 		int y0 = Math.min(a / COLS, b / COLS) * CELL;
 		int width = (Math.abs(a % COLS - b % COLS) + 1) * CELL;
