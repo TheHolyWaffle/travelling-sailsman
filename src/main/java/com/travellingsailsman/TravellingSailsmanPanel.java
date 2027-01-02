@@ -586,6 +586,11 @@ class TravellingSailsmanPanel extends PluginPanel
 		for (Hazard h : Hazard.values())
 		{
 			Upgrade u = data.getUpgrades().get(h);
+			if (u == null)
+			{
+				// still reading the game's files
+				return;
+			}
 			need(u.getName(), h.getLabel() + ". " + u.how() + ".", water.stream().filter(c -> c.getHazard() == h).collect(Collectors.toList()));
 		}
 		for (BoatSize max : BoatSize.values())

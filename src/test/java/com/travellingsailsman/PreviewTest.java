@@ -2,6 +2,7 @@ package com.travellingsailsman;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
 
 import java.awt.Color;
 import java.awt.Dimension;
@@ -129,6 +130,19 @@ public class PreviewTest
 		overlay.render(scratch);
 		assertTrue(overlay.render(at).height > 20);
 		at.dispose();
+	}
+
+	@Test
+	public void panelWorksBeforeTheGameHasBeenRead() throws Exception
+	{
+		PlayerState p = TestWorld.maxed().build();
+		Overview o = Overview.of(Overview.Status.READY, p, TestWorld.everything().build(), ChartData.NONE, Route.EMPTY, 2.5, false, "Reading the game's map...", null, TestWorld.GUIDE, true);
+		SwingUtilities.invokeAndWait(() ->
+		{
+			TravellingSailsmanPanel panel = new TravellingSailsmanPanel(mock(PanelActions.class), id -> icon(id));
+			panel.update(o);
+			label(panel, "Reading the game's map...");
+		});
 	}
 
 	@Test

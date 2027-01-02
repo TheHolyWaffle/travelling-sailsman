@@ -158,6 +158,14 @@ public class SeaLayerTest
 	}
 
 	@Test
+	public void hidesWhatIsBehindSomethingThatReachesPastTheCamera()
+	{
+		// a ramp with its high end a bit above the camera
+		place(square(7100, 10), 0, 50);
+		assertEquals("-----      ---------", line());
+	}
+
+	@Test
 	public void showsTheLineOverWhatIsUnderWater()
 	{
 		place(square(-10, -10), 0, 50);

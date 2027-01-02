@@ -45,6 +45,8 @@ class SeaLayer
 	private static final int CELL = 16;
 	/** How far a line reaches to each side, in pixels, with some to spare. */
 	private static final int WIDTH = 8;
+	/** How often the sides of a triangle can go behind the camera. */
+	private static final int CUTS = 2;
 	/** How far moving parts can reach outside the tiles that something is on, such as the ropes of a sail. */
 	private static final int REACH = 5 * TILE;
 	/** Nothing on a boat is higher than this. */
@@ -79,6 +81,7 @@ class SeaLayer
 	private Projection afloat;
 	private final float[] moved = new float[4];
 	/** The corners of a model in the world, and where they are in the picture; not a number when behind the camera. */
+	/** The last places in these are for where the edge of the view cuts through a triangle. */
 	private double[] x = {};
 	private double[] y = {};
 	private double[] z = {};
@@ -449,9 +452,9 @@ class SeaLayer
 
 	private void ensure(int corners)
 	{
-		if (x.length < corners)
+		if (x.length < corners + CUTS)
 		{
-			x = new double[corners * 2];
+			x = new double[corners * 2 + CUTS];
 			y = new double[x.length];
 			z = new double[x.length];
 			px = new double[x.length];
@@ -527,10 +530,53 @@ class SeaLayer
 		}
 	}
 
-	/** Takes out what is behind the part of a triangle that is above the sea. */
 	private void hideTriangle(int a, int b, int c)
 	{
-		if (z[a] >= sea && z[b] >= sea && z[c] >= sea || Double.isNaN(px[a] + px[b] + px[c])
+		if (z[a] >= sea && z[b] >= sea && z[c] >= sea)
+		{
+			return;
+		}
+		if (!Double.isNaN(px[a] + px[b] + px[c]))
+		{
+			hideInFront(a, b, c);
+			return;
+		}
+		// some of it is behind the camera: only use the rest
+		int[] corners = {a, b, c};
+		int[] shape = new int[4];
+		int count = 0;
+		int cut = x.length - CUTS;
+		for (int i = 0; i < 3; i++)
+		{
+			int from = corners[i];
+			int to = corners[(i + 1) % 3];
+			if (!Double.isNaN(px[from]))
+			{
+				shape[count++] = from;
+			}
+			if (Double.isNaN(px[from]) != Double.isNaN(px[to]))
+			{
+				double depth = camera.depth(x[from], y[from], z[from]);
+				double part = (GameView.NEAR - depth) / (camera.depth(x[to], y[to], z[to]) - depth);
+				x[cut] = x[from] + (x[to] - x[from]) * part;
+				y[cut] = y[from] + (y[to] - y[from]) * part;
+				z[cut] = z[from] + (z[to] - z[from]) * part;
+				camera.project(x[cut], y[cut], z[cut], flat);
+				px[cut] = flat[0];
+				py[cut] = flat[1];
+				shape[count++] = cut++;
+			}
+		}
+		for (int i = 2; i < count; i++)
+		{
+			hideInFront(shape[0], shape[i - 1], shape[i]);
+		}
+	}
+
+	/** Takes out what is behind the part of a triangle that is above the sea. All of it has to be in front of the camera. */
+	private void hideInFront(int a, int b, int c)
+	{
+		if (z[a] >= sea && z[b] >= sea && z[c] >= sea
 			// seen from behind
 			|| (px[b] - px[a]) * (py[c] - py[a]) - (py[b] - py[a]) * (px[c] - px[a]) >= 0
 			|| !hasLine(Doubles.min(px[a], px[b], px[c]), Doubles.min(py[a], py[b], py[c]), Doubles.max(px[a], px[b], px[c]), Doubles.max(py[a], py[b], py[c])))

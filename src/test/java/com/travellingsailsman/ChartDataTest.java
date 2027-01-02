@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.DBTableID.SailingBoatKeel;
 import net.runelite.api.gameval.DBTableID.SailingChartingCore;
@@ -152,6 +153,24 @@ public class ChartDataTest
 		assertNull(renumbered.getChart(999));
 		assertEquals("Salvage Station Port Sarim", renumbered.getChart(1).getName());
 		assertNull("another kind of chart", with(SailingChartingCore.ID, board, SailingChartingCore.COL_CHARTING_TYPE, 999).getChart(0));
+	}
+
+	@Test
+	public void promisesNoBonusWhenAChartIsLeftOut()
+	{
+		PlayerState p = TestWorld.maxed().completed(TestWorld.DATA.getCharts().stream().map(Chart::getId).filter(i -> i > 1).collect(Collectors.toSet())).build();
+		int board = row(SailingChartingCore.ID, SailingChartingCore.COL_UNIQUE_ID, 0);
+		assertEquals(35, xp(with(SailingChartingCore.ID, board, SailingChartingCore.COL_CHARTING_TYPE, 999), p));
+		assertEquals("newer than this version", 35, xp(with(SailingChartingCore.ID, board, SailingChartingCore.COL_UNIQUE_ID, 999), p));
+		PlayerState last = p.toBuilder().completed(Stream.concat(p.getCompleted().stream(), Stream.of(0)).collect(Collectors.toSet())).build();
+		assertTrue(xp(TestWorld.DATA, last) > 100_000);
+	}
+
+	/** For going to the second chart only. */
+	private static int xp(ChartData data, PlayerState p)
+	{
+		Stop stop = Stop.of(data.getChart(1), Stop.Stage.NONE, p).get(0);
+		return Overview.xp(new Route(List.of(new Route.Leg(stop, List.of(), 0))), p, data);
 	}
 
 	/** Otherwise boats would be sent into it. */

@@ -95,6 +95,7 @@ public class PluginTest
 	private double y;
 	private final GameMap map = mock(GameMap.class);
 	private boolean mapRead = true;
+	private boolean draining;
 	/** What has to wait for the next frame. */
 	private final Queue<Runnable> nextFrame = new ArrayDeque<>();
 	// fields, because the Swing thread reads them and mocks cannot be changed while in use
@@ -106,7 +107,15 @@ public class PluginTest
 	public void start()
 	{
 		ClientThread thread = mock(ClientThread.class);
-		doAnswer(i -> clientThread.add(i.getArgument(0))).when(thread).invoke(any(Runnable.class));
+		doAnswer(i ->
+		{
+			if (!draining)
+			{
+				return clientThread.add(i.getArgument(0));
+			}
+			i.<Runnable>getArgument(0).run();
+			return null;
+		}).when(thread).invoke(any(Runnable.class));
 		doAnswer(i -> clientThread.add(i.getArgument(0))).when(thread).invokeLater(any(Runnable.class));
 		doAnswer(i -> clientThread.add(untilDone(i.getArgument(0)))).when(thread).invokeLater(any(BooleanSupplier.class));
 		when(map.read(anyLong())).thenAnswer(i -> mapRead);
@@ -279,10 +288,12 @@ public class PluginTest
 
 	private void drain()
 	{
+		draining = true;
 		for (Runnable r = clientThread.poll(); r != null; r = clientThread.poll())
 		{
 			r.run();
 		}
+		draining = false;
 	}
 
 	/** The panel uses the same mocks, and those can't be changed at the same time. */

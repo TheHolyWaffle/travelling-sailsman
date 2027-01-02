@@ -62,6 +62,8 @@ class ChartData
 	/** For completing an ocean or a group. */
 	@Getter(AccessLevel.NONE)
 	private final Map<String, Integer> xp = new HashMap<>(OCEAN_XP);
+	/** Oceans and groups with charts that we had to leave out, so we can't tell when those are finished. */
+	private final Set<String> incomplete = new HashSet<>();
 	/** The bottles in a drink crate, by chart. */
 	private final Map<Integer, Set<Integer>> bottles = new HashMap<>();
 	/** By the id the game uses for the port of a boat. */
@@ -215,12 +217,7 @@ class ChartData
 
 			GameTables.Row sea = seas.get(task.number(SailingChartingCore.COL_SAILING_SEA));
 			GameTables.Row second = seas.get(task.number(SailingChartingCore.COL_SAILING_SEA_SECONDARY));
-			String group = sea.text(SailingSea.COL_NAME);
-			if (sea.number(SailingSea.COL_TYPE) == BONUS)
-			{
-				// the way the selection of older versions is saved
-				group = group.charAt(0) + group.substring(1).toLowerCase();
-			}
+			String group = group(sea);
 			String ocean = seas.get(sea.number(SailingSea.COL_OCEAN)).text(SailingSea.COL_NAME);
 			xp.put(group, bonuses.getOrDefault(Math.max(sea.number(SailingSea.COL_REQUIRED_LEVEL), sea.number(SailingSea.COL_XP_LEVEL)), 0));
 
@@ -255,12 +252,32 @@ class ChartData
 		{
 			log.warn("The game has charts that are too new for this version: {}", tasks.keySet());
 		}
+		for (GameTables.Row task : game.table(SailingChartingCore.ID).values())
+		{
+			GameTables.Row sea = byId.containsKey(task.number(SailingChartingCore.COL_UNIQUE_ID)) ? null : seas.get(task.number(SailingChartingCore.COL_SAILING_SEA));
+			if (sea != null)
+			{
+				incomplete.add(group(sea));
+				GameTables.Row ocean = seas.get(sea.number(SailingSea.COL_OCEAN));
+				if (ocean != null)
+				{
+					incomplete.add(ocean.text(SailingSea.COL_NAME));
+				}
+			}
+		}
 		regions.values().removeIf(Map::isEmpty);
 		if (confirmed.size() < Hazard.COUNT)
 		{
 			// then we'd send boats into it
 			throw new IllegalStateException("can only recognize the water of " + confirmed);
 		}
+	}
+
+	private static String group(GameTables.Row sea)
+	{
+		String name = sea.text(SailingSea.COL_NAME);
+		// the way the selection of older versions is saved
+		return sea.number(SailingSea.COL_TYPE) == BONUS ? name.charAt(0) + name.substring(1).toLowerCase() : name;
 	}
 
 	/** The level for each type of chart: that of the group of charts of that type. */

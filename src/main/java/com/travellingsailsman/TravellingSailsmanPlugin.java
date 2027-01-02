@@ -207,7 +207,6 @@ public class TravellingSailsmanPlugin extends Plugin
 	protected void startUp()
 	{
 		worker = worker();
-		readGame(worker);
 		panel = new TravellingSailsmanPanel(actions(), id -> itemManager.getImage(id));
 		BufferedImage icon = ImageUtil.loadImageResource(TravellingSailsmanPlugin.class, "icon.png");
 		button = NavigationButton.builder().tooltip("Travelling Sailsman").icon(icon).priority(8).panel(panel).build();
@@ -229,6 +228,8 @@ public class TravellingSailsmanPlugin extends Plugin
 			message = "Reading the game's map...";
 			publish();
 		});
+		// after that message, because this can replace it right away
+		readGame(worker);
 	}
 
 	/** Where the planning is done; tests do it themselves, so they don't have to wait. */

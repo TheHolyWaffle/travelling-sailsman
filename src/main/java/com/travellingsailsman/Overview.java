@@ -105,14 +105,14 @@ class Overview
 		Set<Integer> after = new HashSet<>(player.getCompleted());
 		after.addAll(planned);
 		int xp = planned.stream().mapToInt(id -> data.getChart(id).getType().getXp()).sum();
-		boolean everything = true;
+		boolean everything = data.getIncomplete().isEmpty();
 		for (Map.Entry<String, Map<String, List<Chart>>> ocean : data.getRegions().entrySet())
 		{
-			boolean whole = true;
+			boolean whole = !data.getIncomplete().contains(ocean.getKey());
 			boolean touched = false;
 			for (Map.Entry<String, List<Chart>> group : ocean.getValue().entrySet())
 			{
-				boolean finished = group.getValue().stream().allMatch(c -> after.contains(c.getId()));
+				boolean finished = !data.getIncomplete().contains(group.getKey()) && group.getValue().stream().allMatch(c -> after.contains(c.getId()));
 				boolean mine = group.getValue().stream().anyMatch(c -> planned.contains(c.getId()));
 				whole &= finished;
 				touched |= mine;

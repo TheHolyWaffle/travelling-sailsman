@@ -13,7 +13,7 @@ import net.runelite.api.coords.LocalPoint;
 final class GameView
 {
 	/** Nothing closer to the camera than this is drawn. */
-	private static final int NEAR = 50;
+	static final int NEAR = 50;
 
 	private GameView()
 	{
@@ -124,10 +124,16 @@ final class GameView
 			double right = dx * yawCos + dy * yawSin;
 			double ahead = dy * yawCos - dx * yawSin;
 			double down = dz * pitchCos - ahead * pitchSin;
-			double depth = ahead * pitchCos + dz * pitchSin;
+			double depth = depth(px, py, pz);
 			at[0] = middleX + right * scale / depth;
 			at[1] = middleY + down * scale / depth;
 			return depth >= NEAR;
+		}
+
+		/** How far in front of the camera this is. */
+		double depth(double px, double py, double pz)
+		{
+			return ((py - y) * yawCos - (px - x) * yawSin) * pitchCos + (pz - z) * pitchSin;
 		}
 	}
 }
