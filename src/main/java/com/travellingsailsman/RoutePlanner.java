@@ -24,6 +24,7 @@ import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
@@ -32,7 +33,8 @@ import net.runelite.api.coords.WorldPoint;
  *
  * <p>This is an open travelling salesman problem with a few twists: a duck starts in one place and ends in another, some
  * drinks send the boat to a port, and a weather station has to be collected, used and returned in that order. All of
- * them are handled by simulated annealing over the visiting order. Turning is left out on purpose: boats keep their
+ * them are handled by simulated annealing over the visiting order. Sailing right past a chart to come back for it later
+ * counts as extra distance, because nobody wants that for the few tiles it may save. Turning is left out on purpose: boats keep their
  * speed in a turn, so it hardly changes which order is best.
  */
 class RoutePlanner
@@ -43,8 +45,23 @@ class RoutePlanner
 	/** For how many different boats distances are kept. */
 	private static final int BOATS = 5;
 
+	/**
+	 * A leg passes a chart when going there on the way takes at most this many extra tiles, and leaving it for later
+	 * counts as this many. The real detour is smaller, as most charts can be reached from some distance.
+	 */
+	private static final int PASSING = 30;
+	/**
+	 * Improving a route takes this many times fewer steps than a new one. Measured in 132 situations: half the steps
+	 * usually end within 20 tiles of what all of them find, with fewer it goes wrong more often.
+	 */
+	private static final int IMPROVE = 2;
+	/** Calculating the distances from one place takes about as long as this many steps. */
+	private static final int DISTANCES = 25_000;
+
 	/** Further from the line than this many tiles, the boat is off course. */
 	private static final int OFF_COURSE = 8;
+	/** How much of the course to keep behind the boat, in tiles. */
+	private static final int BEHIND = 6;
 
 	private final SeaMap map;
 	private final Map<Integer, Dock> docks;
@@ -89,25 +106,24 @@ class RoutePlanner
 		}
 	}
 
-	/**
-	 * @param stops   the stops of each chart in working order; when warm, the current route order to improve on
-	 * @param warm    keep close to the given order instead of starting over
-	 * @param millis  how long to search
-	 * @return the stops in visiting order; stops that can't be reached by water are left out
-	 */
-	List<Stop> order(WorldPoint start, List<Stop> stops, int hazards, DrinkPolicy drinks, boolean carryStations, boolean warm, int millis, BooleanSupplier cancelled)
+	/** Whether routes avoid the water around this tile. */
+	boolean isDangerous(int x, int y, int hazards)
 	{
-		return order(start, stops, hazards, drinks, carryStations, warm, millis, cancelled, Map.of());
+		return map.isDangerous(x, y, hazards);
 	}
 
 	/**
-	 * The same for a player who may own smaller boats. The charts for such a boat are done in one trip: dock, change boats,
-	 * chart them, and come back for the main boat unless nothing is left for it. The search places the trip as if it
-	 * were a single stop.
+	 * The player may own smaller boats. The charts for such a boat are done in one trip: dock, change boats, chart them,
+	 * and come back for the main boat unless nothing is left for it. The search places the trip as if it were a single stop.
 	 *
-	 * @param stops without stops to change boats; those are added here
+	 * @param stops   the stops of each chart in working order; when warm, the current route order to improve on. Without
+	 *                stops to change boats; those are added here
+	 * @param warm    keep close to the given order instead of starting over
+	 * @param steps   how long to search for a new route, per stop. Not in time, so the result is the same on every computer
+	 * @param percent told how far it is, each time that changes; on any thread
+	 * @return the stops in visiting order; stops that can't be reached by water are left out
 	 */
-	List<Stop> order(WorldPoint start, List<Stop> stops, PlayerState p, DrinkPolicy drinks, boolean carryStations, boolean warm, int millis, BooleanSupplier cancelled)
+	List<Stop> order(WorldPoint start, List<Stop> stops, PlayerState p, DrinkPolicy drinks, boolean carryStations, boolean warm, int steps, BooleanSupplier cancelled, IntConsumer percent)
 	{
 		if (p.getAway() != null)
 		{
@@ -124,7 +140,7 @@ class RoutePlanner
 				out.add(Stop.change(Swap.back(p, p.getDock(), p.getAway())));
 				then = p.getDock().getMooring();
 			}
-			out.addAll(order(then, rest, p.toBuilder().away(null).build(), drinks, carryStations, warm, millis, cancelled));
+			out.addAll(order(then, rest, p.toBuilder().away(null).build(), drinks, carryStations, warm, steps, cancelled, percent));
 			return out;
 		}
 		List<Stop> small = new ArrayList<>();
@@ -145,7 +161,7 @@ class RoutePlanner
 			return Collections.emptyList();
 		}
 		main.addAll(Math.max(0, before), trips.keySet());
-		List<Stop> order = order(start, main, p.getUnsafe(), drinks, carryStations, warm, millis, cancelled, trips);
+		List<Stop> order = search(start, main, p.getUnsafe(), drinks, carryStations, warm, steps, cancelled, percent, trips);
 		List<Stop> out = new ArrayList<>();
 		for (int i = 0; i < order.size(); i++)
 		{
@@ -326,9 +342,23 @@ class RoutePlanner
 	/** Searches for the distances from several nodes at once. */
 	private void fill(IntStream from, int hazards, BooleanSupplier cancelled)
 	{
+		fill(missing(from, hazards), hazards, cancelled, () -> { });
+	}
+
+	private void fill(int[] missing, int hazards, BooleanSupplier cancelled, Runnable each)
+	{
 		Map<Integer, float[]> known = known(hazards);
-		int[] missing = from.distinct().filter(c -> !known.containsKey(c)).toArray();
-		parallel(missing.length, i -> known.put(missing[i], map.distances(missing[i], places, hazards)), cancelled);
+		parallel(missing.length, i ->
+		{
+			known.put(missing[i], map.distances(missing[i], places, hazards));
+			each.run();
+		}, cancelled);
+	}
+
+	private int[] missing(IntStream from, int hazards)
+	{
+		Map<Integer, float[]> known = known(hazards);
+		return from.distinct().filter(c -> !known.containsKey(c)).toArray();
 	}
 
 	private Map<Integer, float[]> known(int hazards)
@@ -341,7 +371,7 @@ class RoutePlanner
 		return distances.computeIfAbsent(hazards, h -> new ConcurrentHashMap<>());
 	}
 
-	private List<Stop> order(WorldPoint start, List<Stop> stops, int hazards, DrinkPolicy drinks, boolean carryStations, boolean warm, int millis, BooleanSupplier cancelled, Map<Stop, Trip> trips)
+	private List<Stop> search(WorldPoint start, List<Stop> stops, int hazards, DrinkPolicy drinks, boolean carryStations, boolean warm, int steps, BooleanSupplier cancelled, IntConsumer percent, Map<Stop, Trip> trips)
 	{
 		int from = map.nearest(start);
 		if (from < 0 || stops.isEmpty())
@@ -357,12 +387,15 @@ class RoutePlanner
 				reachable.add(s);
 			}
 		}
-		fill(reachable.stream().mapToInt(s -> places[index(s.getEnd())]), hazards, cancelled);
+		int[] missing = missing(reachable.stream().mapToInt(s -> map.nearest(s.getEnd())), hazards);
+		Work work = new Work(percent);
+		work.expect((long) missing.length * DISTANCES + steps(steps, reachable.size(), warm));
+		fill(missing, hazards, cancelled, () -> work.add(DISTANCES));
 		if (cancelled.getAsBoolean() || reachable.isEmpty())
 		{
 			return Collections.emptyList();
 		}
-		return new Search(reachable, first, known(hazards), drinks == DrinkPolicy.LAST, carryStations, trips).run(warm, millis, cancelled);
+		return new Search(reachable, first, known(hazards), drinks == DrinkPolicy.LAST, carryStations, trips).run(warm, steps, cancelled, work);
 	}
 
 	/** Lays the actual course for an ordered list of stops. */
@@ -401,7 +434,7 @@ class RoutePlanner
 			}
 			legs[i] = new Route.Leg(s, path, tiles(path));
 		}, () -> false);
-		return new Route(Collections.unmodifiableList(Arrays.asList(legs)));
+		return new Route(Arrays.asList(legs));
 	}
 
 	private static double tiles(List<WorldPoint> path)
@@ -425,29 +458,25 @@ class RoutePlanner
 	Route trim(WorldPoint boat, Route route, int hazards)
 	{
 		Route.Leg leg = route.next();
+		Course course = leg.getCourse();
+		double x = boat.getX() + 0.5;
+		double y = boat.getY() + 0.5;
+		Course rest = null;
+		if (course != null)
+		{
+			double along = course.along(x, y);
+			// the boat is drawn a bit behind where it is
+			rest = course.after(along - BEHIND);
+			// for a duck it goes on after the stop
+			if (leg.getStop().getKind() != Stop.Kind.DUCK && course.off(x, y) < OFF_COURSE)
+			{
+				List<WorldPoint> line = new ArrayList<>(course.after(along).points());
+				line.set(0, boat);
+				return route.withNext(new Route.Leg(leg.getStop(), line, tiles(line), rest));
+			}
+		}
 		List<WorldPoint> path = leg.getPath();
-		// a duck's leg goes on after the stop, and may come back past the boat
-		int stop = 0;
-		for (int i = 1; i < path.size(); i++)
-		{
-			if (path.get(i).distanceTo2D(leg.getStop().getTarget()) < path.get(stop).distanceTo2D(leg.getStop().getTarget()))
-			{
-				stop = i;
-			}
-		}
-		int ahead = 0;
-		double closest = OFF_COURSE;
-		for (int i = 1; i <= stop; i++)
-		{
-			WorldPoint a = path.get(i - 1);
-			WorldPoint b = path.get(i);
-			double d = Line2D.ptSegDist(a.getX(), a.getY(), b.getX(), b.getY(), boat.getX(), boat.getY());
-			if (d < closest)
-			{
-				closest = d;
-				ahead = i;
-			}
-		}
+		int ahead = ahead(boat, path, end(leg));
 		if (ahead == 0 || !map.isClear(boat, path.get(ahead), hazards))
 		{
 			return null;
@@ -455,7 +484,40 @@ class RoutePlanner
 		List<WorldPoint> left = new ArrayList<>(path.size() - ahead + 1);
 		left.add(boat);
 		left.addAll(path.subList(ahead, path.size()));
-		return route.withNext(new Route.Leg(leg.getStop(), left, tiles(left)));
+		return route.withNext(new Route.Leg(leg.getStop(), left, tiles(left), rest));
+	}
+
+	/** Index of the stop in the path of its leg: a duck's leg goes on after the stop, and may come back past the boat. */
+	private static int end(Route.Leg leg)
+	{
+		List<WorldPoint> path = leg.getPath();
+		WorldPoint target = leg.getStop().getTarget();
+		int end = 0;
+		for (int i = 1; i < path.size(); i++)
+		{
+			if (path.get(i).distanceTo2D(target) < path.get(end).distanceTo2D(target))
+			{
+				end = i;
+			}
+		}
+		return end;
+	}
+
+	/** Index of the next point of the leg for a boat that is somewhere along it, or 0 when it is off course. */
+	private static int ahead(WorldPoint boat, List<WorldPoint> path, int end)
+	{
+		int ahead = 0;
+		double closest = OFF_COURSE;
+		for (int i = 1; i <= end; i++)
+		{
+			double d = offLine(boat, path.get(i - 1), path.get(i));
+			if (d < closest)
+			{
+				closest = d;
+				ahead = i;
+			}
+		}
+		return ahead;
 	}
 
 	/** Redraws only the first leg, for when the boat has left its course. */
@@ -465,13 +527,14 @@ class RoutePlanner
 		{
 			return route;
 		}
-		return route.withNext(build(start, List.of(route.next().getStop()), hazards).next());
+		Route.Leg leg = route.next();
+		return route.withNext(build(start, List.of(leg.getStop()), hazards).next().withCourse(leg.getCourse()));
 	}
 
-	/** The point to steer for: the stop itself, or the nearest water if it is on land. */
-	WorldPoint approach(WorldPoint p)
+	/** How far a point is from the line between two others. */
+	private static double offLine(WorldPoint p, WorldPoint a, WorldPoint b)
 	{
-		return map.isSea(p.getX(), p.getY()) ? p : map.point(map.nearest(p));
+		return Line2D.ptSegDist(a.getX(), a.getY(), b.getX(), b.getY(), p.getX(), p.getY());
 	}
 
 	private List<WorldPoint> path(WorldPoint a, WorldPoint b, int hazards)
@@ -521,6 +584,40 @@ class RoutePlanner
 		}
 	}
 
+	/** How many steps to search for this many stops. */
+	private static long steps(int perStop, int stops, boolean improve)
+	{
+		return (long) perStop * stops / (improve ? IMPROVE : 1);
+	}
+
+	/** Keeps track of how far a plan is, in search steps. */
+	@RequiredArgsConstructor
+	private static final class Work
+	{
+		private final IntConsumer percent;
+		private long total;
+		private long done;
+		private int told;
+
+		/** What is still to be done from here. */
+		synchronized void expect(long steps)
+		{
+			total = done + steps;
+		}
+
+		synchronized void add(long steps)
+		{
+			done += steps;
+			// the course still has to be drawn after this
+			int now = (int) Math.min(99, 100 * done / total);
+			if (now > told)
+			{
+				told = now;
+				percent.accept(now);
+			}
+		}
+	}
+
 	private final class Search
 	{
 		private static final int NEIGHBOURS = 12;
@@ -533,6 +630,14 @@ class RoutePlanner
 		private final boolean jumpsLast;
 		private final boolean carry;
 		private final boolean anyRules;
+		/** The stops that can be passed on the way to another one. */
+		private final int[] skippable;
+		/** Which of them are passed on the way from one stop to another. */
+		private final int[][][] passed;
+		/** The same on the way from the start. */
+		private final int[][] passedFirst;
+		/** What it counts for now to leave a passed stop for later. */
+		private int passing = PASSING;
 		/** What it costs to end at each stop: less than nothing for a trip with another boat, which then doesn't have to come back. */
 		private final float[] last;
 
@@ -551,7 +656,7 @@ class RoutePlanner
 			{
 				last[i] = stops.get(i).isSwitch() ? -trips.get(stops.get(i)).back(stops.get(i).getSwap()) : 0;
 				first[i] = fromStart[in[i]] + toBoat(stops.get(i));
-				float[] row = distances.get(places[index(stops.get(i).getEnd())]);
+				float[] row = distances.get(map.nearest(stops.get(i).getEnd()));
 				for (int j = 0; j < n; j++)
 				{
 					cost[i][j] = row[in[j]] + walk(stops.get(i), stops.get(j));
@@ -559,6 +664,19 @@ class RoutePlanner
 				rules |= stops.get(i).isJump() || stops.get(i).getKind() == Stop.Kind.COLLECT || stops.get(i).getKind() == Stop.Kind.READING || stops.get(i).getKind() == Stop.Kind.RETURN;
 			}
 			anyRules = rules;
+			// the steps of a weather chart, teleports and other boats have their own reasons to wait
+			skippable = IntStream.range(0, n).filter(i -> !stops.get(i).isJump() && (stops.get(i).getKind() == Stop.Kind.CHART || stops.get(i).getKind() == Stop.Kind.DUCK)).toArray();
+			passedFirst = passed(first);
+			passed = new int[n][][];
+			parallel(n, i -> passed[i] = passed(cost[i]), () -> false);
+		}
+
+		/** @param from the distance to each stop from one place, where the legs start */
+		private int[][] passed(float[] from)
+		{
+			int[][] out = new int[n][];
+			Arrays.setAll(out, j -> Arrays.stream(skippable).filter(c -> c != j && from != cost[c] && from[c] + cost[c][j] - from[j] <= PASSING).toArray());
+			return out;
 		}
 
 		/** The walking between two stops, in sailed tiles: straight on when both are reached from the same landing. */
@@ -575,7 +693,7 @@ class RoutePlanner
 			return s.isOnFoot() && !s.getChart().isInCave() ? WALK * s.getChart().getLocation().distanceTo2D(s.getTarget()) : 0;
 		}
 
-		List<Stop> run(boolean warm, int millis, BooleanSupplier cancelled)
+		List<Stop> run(boolean warm, int perStop, BooleanSupplier cancelled, Work work)
 		{
 			int[] given = new int[n];
 			Arrays.setAll(given, i -> i);
@@ -585,11 +703,22 @@ class RoutePlanner
 			if (n == 2)
 			{
 				int[] other = {order[1], order[0]};
-				order = valid(other) && cost(other, 0, 1) < cost(order, 0, 1) ? other : order;
+				order = valid(other) && cost(other, positions(other), 0, 1) < cost(order, positions(order), 0, 1) ? other : order;
 			}
 			else if (n > 2)
 			{
-				order = anneal(order, keep ? 8 : 60, millis, cancelled);
+				long steps = steps(perStop, n, keep);
+				work.expect(steps);
+				int[][] near = neighbours();
+				if (!keep)
+				{
+					// a short route first: looking for both at once from scratch ends up with longer ones
+					passing = 0;
+					order = anneal(order, near, 60, steps / 2, cancelled, work);
+					steps -= steps / 2;
+					passing = PASSING;
+				}
+				order = anneal(order, near, 8, steps, cancelled, work);
 			}
 			List<Stop> out = new ArrayList<>();
 			for (int i : order)
@@ -658,32 +787,27 @@ class RoutePlanner
 			return order;
 		}
 
-		private int[] anneal(int[] initial, double hot, int millis, BooleanSupplier cancelled)
+		private int[] anneal(int[] initial, int[][] near, double hot, long steps, BooleanSupplier cancelled, Work work)
 		{
 			Random random = new Random(n);
-			int[][] near = neighbours();
 			int[] current = initial.clone();
 			int[] next = initial.clone();
 			int[] best = initial.clone();
-			int[] position = new int[n];
-			for (int i = 0; i < n; i++)
-			{
-				position[current[i]] = i;
-			}
+			int[] position = positions(current);
+			int[] nextPosition = position.clone();
 			double delta = 0;
 			double bestDelta = 0;
 			double temperature = hot;
-			long begin = System.nanoTime();
-			for (long round = 0; ; round++)
+			for (long step = 0; step < steps; step++)
 			{
-				if ((round & 255) == 0)
+				if ((step & 255) == 0)
 				{
-					double progress = (System.nanoTime() - begin) / (millis * 1e6);
-					if (progress >= 1 || cancelled.getAsBoolean())
+					if (cancelled.getAsBoolean())
 					{
 						return best;
 					}
-					temperature = hot * Math.pow(0.5 / hot, progress);
+					temperature = hot * Math.pow(0.5 / hot, (double) step / steps);
+					work.add(Math.min(256, steps - step));
 				}
 				int p = random.nextInt(n);
 				int[] options = near[current[p]];
@@ -749,7 +873,12 @@ class RoutePlanner
 					copy(current, next, lo, hi);
 					continue;
 				}
-				double change = cost(next, lo, hi) - cost(current, lo, hi);
+				// only needed to see what is passed
+				for (int i = lo; i <= hi && passing > 0; i++)
+				{
+					nextPosition[next[i]] = i;
+				}
+				double change = cost(next, nextPosition, lo, hi) - cost(current, position, lo, hi);
 				if ((change <= 0 || random.nextDouble() < Math.exp(-change / temperature)) && valid(next))
 				{
 					copy(next, current, lo, hi);
@@ -767,8 +896,24 @@ class RoutePlanner
 				else
 				{
 					copy(current, next, lo, hi);
+					for (int i = lo; i <= hi && passing > 0; i++)
+					{
+						nextPosition[current[i]] = i;
+					}
 				}
 			}
+			return best;
+		}
+
+		/** Where each stop is in the order. */
+		private int[] positions(int[] order)
+		{
+			int[] position = new int[n];
+			for (int i = 0; i < n; i++)
+			{
+				position[order[i]] = i;
+			}
+			return position;
 		}
 
 		private void copy(int[] from, int[] to, int lo, int hi)
@@ -792,15 +937,35 @@ class RoutePlanner
 			return near;
 		}
 
-		/** Cost of all legs touching positions lo to hi. */
-		private double cost(int[] order, int lo, int hi)
+		/** Cost of all legs touching positions lo to hi. Shuffling those stops changes nothing for the other legs. */
+		private double cost(int[] order, int[] position, int lo, int hi)
 		{
-			double c = lo == 0 ? first[order[0]] : 0;
-			for (int i = Math.max(1, lo); i <= Math.min(hi + 1, n - 1); i++)
+			double c = (lo == 0 ? first[order[0]] : 0) + (hi == n - 1 ? last[order[hi]] : 0);
+			int until = Math.min(hi + 1, n - 1);
+			for (int i = Math.max(1, lo); i <= until; i++)
 			{
 				c += cost[order[i - 1]][order[i]];
 			}
-			return hi == n - 1 ? c + last[order[hi]] : c;
+			if (passing > 0)
+			{
+				c += lo == 0 ? left(passedFirst[order[0]], position, 0) : 0;
+				for (int i = Math.max(1, lo); i <= until; i++)
+				{
+					c += left(passed[order[i - 1]][order[i]], position, i);
+				}
+			}
+			return c;
+		}
+
+		/** What it counts for to pass these stops on the way to this position, and leave those that come later. */
+		private int left(int[] passed, int[] position, int at)
+		{
+			int left = 0;
+			for (int c : passed)
+			{
+				left += position[c] > at ? passing : 0;
+			}
+			return left;
 		}
 
 		/** One weather station at a time, used in order and never carried through a teleport. */

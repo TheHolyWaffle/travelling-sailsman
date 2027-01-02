@@ -11,6 +11,7 @@ import java.awt.Rectangle;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -25,16 +26,17 @@ public class PreviewTest
 {
 	private static final File OUT = new File("build/preview");
 
-	static
+	static void save(BufferedImage image, String name) throws IOException
 	{
 		OUT.mkdirs();
+		ImageIO.write(image, "png", new File(OUT, name + ".png"));
 	}
 
 	private static Route route(PlayerState p, Filter f)
 	{
-		RoutePlanner planner = new RoutePlanner(TestWorld.MAP, TestWorld.DATA);
+		RoutePlanner planner = TestWorld.PLANNER;
 		List<Stop> stops = TestWorld.stops(p, c -> f.check(c, p) == null);
-		return planner.build(PlayerState.PORT_SARIM, planner.order(PlayerState.PORT_SARIM, stops, p.getUnsafe(), DrinkPolicy.SHORTCUT, true, false, 700, () -> false), p.getUnsafe());
+		return planner.build(PlayerState.PORT_SARIM, TestWorld.order(planner, PlayerState.PORT_SARIM, stops, p, false), p.getUnsafe());
 	}
 
 	@Test
@@ -73,8 +75,7 @@ public class PreviewTest
 		int hovered = frame(painter, g, r, zoom, cx, cy, w, h, mouse);
 		System.out.printf("%s: %d legs, %.1f ms per frame%n", name, r.getLegs().size(), (System.nanoTime() - t) / 1e6);
 		g.dispose();
-		OUT.mkdirs();
-		ImageIO.write(im, "png", new File(OUT, name + ".png"));
+		save(im, name);
 		return hovered;
 	}
 
@@ -104,7 +105,7 @@ public class PreviewTest
 		Route bay = route(p, TestWorld.everything().excludedRegions(TestWorld.DATA.getRegions().values().stream().flatMap(m -> m.keySet().stream()).filter(s -> !s.equals("Bonus dives")).collect(Collectors.toSet())).build());
 		box(g, 235, 210, new Route(bay.getLegs().subList(0, bay.getLegs().size())), new Progress(48, 69), null);
 		box(g, 235, 400, Route.EMPTY, new Progress(69, 69), null);
-		ImageIO.write(out, "png", new File(OUT, "progress-box.png"));
+		save(out, "progress-box");
 	}
 
 	private static void box(Graphics2D g, int x, int y, Route r, Progress progress, String boarding)
@@ -153,15 +154,15 @@ public class PreviewTest
 		Set<String> north = Set.copyOf(TestWorld.DATA.getRegions().get("Northern Ocean").keySet());
 		Set<String> notNorth = none.stream().filter(x -> !north.contains(x) && !x.equals("The Storm Tempor") && !x.equals("Porth Gwenith")).collect(Collectors.toSet());
 		Filter mixed = TestWorld.everything().excludedRegions(notNorth).build();
-		render(Overview.of(Overview.Status.READY, TestWorld.maxed().unsafe(31).build(), mixed, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), notNorth, "panel-upgrades", "+need");
-		render(Overview.of(Overview.Status.READY, TestWorld.maxed().unsafe(31).gearKnown(false).boat(null).build(), mixed, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), notNorth, "panel-unseen");
-		PlayerState novice = TestWorld.maxed().level(30).finished(java.util.EnumSet.of(net.runelite.api.Quest.PANDEMONIUM)).conchAccess(false).unsafe(31).build();
+		render(Overview.of(Overview.Status.READY, TestWorld.maxed().unsafe(Hazard.ALL).build(), mixed, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), notNorth, "panel-upgrades", "+need");
+		render(Overview.of(Overview.Status.READY, TestWorld.maxed().unsafe(Hazard.ALL).gearKnown(false).boat(null).build(), mixed, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), notNorth, "panel-unseen");
+		PlayerState novice = TestWorld.maxed().level(30).finished(java.util.EnumSet.of(net.runelite.api.Quest.PANDEMONIUM)).conchAccess(false).unsafe(Hazard.ALL).build();
 		render(Overview.of(Overview.Status.READY, novice, TestWorld.everything().build(), TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), Set.of(), "panel-locked");
 		PlayerState skiff = TestWorld.maxed().boat(BoatSize.SKIFF).slot(2).dock(TestWorld.DATA.getDocks().get(1)).spare(new Boat(1, BoatSize.RAFT, Boat.CAPSIZED, Hazard.ALL)).build();
 		Set<String> raftSeas = none.stream().filter(x -> !Set.of("Grandroot Bay", "Kannski Tides").contains(x)).collect(Collectors.toSet());
 		Filter raftTrip = TestWorld.everything().excludedRegions(raftSeas).build();
-		RoutePlanner planner = new RoutePlanner(TestWorld.MAP, TestWorld.DATA);
-		List<Stop> order = planner.order(PlayerState.PORT_SARIM, TestWorld.stops(skiff, c -> raftTrip.check(c, skiff) == null), skiff, DrinkPolicy.SHORTCUT, true, false, 300, () -> false);
+		RoutePlanner planner = TestWorld.PLANNER;
+		List<Stop> order = TestWorld.order(planner, PlayerState.PORT_SARIM, TestWorld.stops(skiff, c -> raftTrip.check(c, skiff) == null), skiff, false);
 		render(Overview.of(Overview.Status.FOLLOWING, skiff, raftTrip, TestWorld.DATA, planner.build(PlayerState.PORT_SARIM, order, skiff), 2.5, false, null, null, TestWorld.GUIDE, true), raftSeas, "panel-switch");
 		render(Overview.of(Overview.Status.LOGGED_OUT, null, f, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), Set.of(), "panel-logged-out");
 	}
@@ -198,8 +199,7 @@ public class PreviewTest
 			panel.printAll(g);
 			g.dispose();
 		});
-		OUT.mkdirs();
-		ImageIO.write(out[0], "png", new File(OUT, name + ".png"));
+		save(out[0], name);
 	}
 
 	/** Opens the row with this name. */
@@ -215,36 +215,12 @@ public class PreviewTest
 
 	private static java.awt.Component label(java.awt.Container in, String text)
 	{
-		for (java.awt.Component c : in.getComponents())
-		{
-			if (c instanceof javax.swing.JLabel && String.valueOf(((javax.swing.JLabel) c).getText()).contains(text))
-			{
-				return c;
-			}
-			java.awt.Component inside = c instanceof java.awt.Container ? label((java.awt.Container) c, text) : null;
-			if (inside != null)
-			{
-				return inside;
-			}
-		}
-		return null;
+		return TestWorld.components(in).filter(c -> c instanceof javax.swing.JLabel && String.valueOf(((javax.swing.JLabel) c).getText()).contains(text)).findFirst().get();
 	}
 
 	private static java.util.Optional<java.awt.Component> find(java.awt.Container in, String name)
 	{
-		for (java.awt.Component c : in.getComponents())
-		{
-			if (c instanceof javax.swing.JCheckBox && ((javax.swing.JCheckBox) c).getText().startsWith(name))
-			{
-				return java.util.Optional.of(c);
-			}
-			java.util.Optional<java.awt.Component> inside = c instanceof java.awt.Container ? find((java.awt.Container) c, name) : java.util.Optional.empty();
-			if (inside.isPresent())
-			{
-				return inside;
-			}
-		}
-		return java.util.Optional.empty();
+		return TestWorld.components(in).filter(c -> c instanceof javax.swing.JCheckBox && ((javax.swing.JCheckBox) c).getText().startsWith(name)).findFirst();
 	}
 
 	private static BufferedImage icon(int id)

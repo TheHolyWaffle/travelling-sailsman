@@ -1,71 +1,78 @@
 package com.travellingsailsman;
 
-import java.io.DataInputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import static com.travellingsailsman.SeaGraph.DX;
+import static com.travellingsailsman.SeaGraph.DY;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.zip.GZIPInputStream;
 import net.runelite.api.coords.WorldPoint;
 
 /**
  * The navigable ocean as a coarse graph with one node per 4x4 tiles. Immutable after construction, so safe to
- * search from any thread. Built by tools/BuildSeaGraph.java.
+ * search from any thread.
  */
 class SeaMap
 {
-	private static final int CELL = 4;
+	/** In tiles. Cells start at multiples of this. */
+	static final int CELL = 4;
 	/** Costs are quarter tiles, so they fit the integer bucket queue. */
 	private static final int SCALE = 4;
-	private static final int BUCKETS = 1024;
-	/** Water your boat cannot handle: only crossed when there is no sensible way around. */
-	private static final int HAZARD_FACTOR = 6;
+	private static final int BUCKETS = 8192;
+	/** By {@link #danger}: so much that it is only crossed when there is no way around. The boat's limits are worse than creatures. */
+	private static final double[] DANGER_FACTOR = {1, 60, 120};
 	/** Sailing close to the shore is slow and fiddly. */
 	private static final double[] CLEARANCE_FACTOR = {3, 1.5, 1, 1};
-	private static final int[] DX = {1, 1, 0, -1, -1, -1, 0, 1};
-	private static final int[] DY = {0, 1, 1, 1, 0, -1, -1, -1};
+	private static final double TOO_NARROW = 60;
 	static final float UNREACHABLE = 1e7f;
 
-	private final int originX;
-	private final int originY;
-	private final int cols;
-	private final int rows;
 	private final byte[] node;
 	private final byte[] link;
+	/** The keel it takes to not be hurt by the creatures there. */
+	private final byte[] keel;
 
-	SeaMap()
+	SeaMap(Water water, ChartData data)
 	{
-		try (DataInputStream in = new DataInputStream(new GZIPInputStream(SeaMap.class.getResourceAsStream("seagraph.bin"))))
-		{
-			originX = in.readInt();
-			originY = in.readInt();
-			cols = in.readInt();
-			rows = in.readInt();
-			node = new byte[cols * rows];
-			link = new byte[cols * rows];
-			in.readFully(node);
-			in.readFully(link);
-		}
-		catch (IOException e)
-		{
-			throw new UncheckedIOException(e);
-		}
+		SeaGraph graph = new SeaGraph(water, data);
+		node = graph.node;
+		link = graph.link;
+		keel = graph.keel;
 	}
 
 	boolean isSea(int x, int y)
 	{
-		int cx = Math.floorDiv(x - originX, CELL);
-		int cy = Math.floorDiv(y - originY, CELL);
-		return cx >= 0 && cy >= 0 && cx < cols && cy < rows && node[cy * cols + cx] != 0;
+		int c = cell(x, y);
+		return c >= 0 && node[c] != 0;
+	}
+
+	/** Whether routes avoid the cell of this tile. */
+	boolean isDangerous(int x, int y, int hazards)
+	{
+		int c = cell(x, y);
+		return c >= 0 && danger(c, hazards) > 0;
+	}
+
+	/** How much more it costs to sail a tile here than in safe water. */
+	double toll(int x, int y, int hazards)
+	{
+		int c = cell(x, y);
+		return c < 0 ? 1 : DANGER_FACTOR[danger(c, hazards)];
+	}
+
+	/** The cell of a tile, or -1 when it is off the map. */
+	private int cell(int x, int y)
+	{
+		int cx = Math.floorDiv(x - Water.X0, CELL);
+		int cy = Math.floorDiv(y - Water.Y0, CELL);
+		return cx >= 0 && cy >= 0 && cx < SeaGraph.COLS && cy < SeaGraph.ROWS ? cy * SeaGraph.COLS + cx : -1;
 	}
 
 	/** Nearest node, or -1 if there is no water within reach. */
 	int nearest(WorldPoint p)
 	{
-		int cx = Math.floorDiv(p.getX() - originX, CELL);
-		int cy = Math.floorDiv(p.getY() - originY, CELL);
+		int cx = Math.floorDiv(p.getX() - Water.X0, CELL);
+		int cy = Math.floorDiv(p.getY() - Water.Y0, CELL);
 		int best = -1;
 		double bestDistance = Double.MAX_VALUE;
 		for (int r = 0; r < 40; r++)
@@ -75,11 +82,11 @@ class SeaMap
 			{
 				break;
 			}
-			for (int y = Math.max(0, cy - r); y <= Math.min(rows - 1, cy + r); y++)
+			for (int y = Math.max(0, cy - r); y <= Math.min(SeaGraph.ROWS - 1, cy + r); y++)
 			{
-				for (int x = Math.max(0, cx - r); x <= Math.min(cols - 1, cx + r); x++)
+				for (int x = Math.max(0, cx - r); x <= Math.min(SeaGraph.COLS - 1, cx + r); x++)
 				{
-					int c = y * cols + x;
+					int c = y * SeaGraph.COLS + x;
 					if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) == r && node[c] != 0)
 					{
 						double d = Math.hypot(nodeX(c) - p.getX(), nodeY(c) - p.getY());
@@ -103,7 +110,7 @@ class SeaMap
 	/** Sailing distance in tiles from one point to each target; detours through water the boat can't handle count extra. */
 	float[] distances(int from, int[] targets, int hazards)
 	{
-		Search s = new Search(from, hazards, targets);
+		Search s = new Search(from, hazards, targets, 0);
 		float[] out = new float[targets.length];
 		for (int i = 0; i < targets.length; i++)
 		{
@@ -116,13 +123,19 @@ class SeaMap
 	/** Waypoints of the best path, reduced to the points where you actually have to turn. Empty if unreachable. */
 	List<WorldPoint> path(WorldPoint from, WorldPoint to, int hazards)
 	{
+		return path(from, to, hazards, 0);
+	}
+
+	/** @param room how many tiles of water there should be on each side if possible, up to 3: for a boat that doesn't fit everywhere */
+	List<WorldPoint> path(WorldPoint from, WorldPoint to, int hazards, int room)
+	{
 		int a = nearest(from);
 		int b = nearest(to);
 		if (a < 0 || b < 0)
 		{
 			return Collections.emptyList();
 		}
-		Search s = new Search(a, hazards, new int[]{b});
+		Search s = new Search(a, hazards, new int[]{b}, room);
 		if (s.dist[b] == Integer.MAX_VALUE)
 		{
 			return Collections.emptyList();
@@ -139,7 +152,7 @@ class SeaMap
 		for (int i = 0; i < cells.size() - 1; )
 		{
 			int j = i + 1;
-			while (j + 1 < cells.size() && j - i < 200 && clear(cells.get(i), cells.get(j + 1), hazards))
+			while (j + 1 < cells.size() && j - i < 200 && clear(cells.get(i), cells.get(j + 1), hazards, room))
 			{
 				j++;
 			}
@@ -154,37 +167,48 @@ class SeaMap
 	{
 		int a = nearest(from);
 		int b = nearest(to);
-		return a >= 0 && b >= 0 && clear(a, b, hazards);
+		return a >= 0 && b >= 0 && clear(a, b, hazards, 0);
 	}
 
-	/** Straight line check that stays in open water and does not cut a corner through unsafe water. */
-	private boolean clear(int a, int b, int hazards)
+	/** Straight line check that stays in open water. It may leave danger it starts in and enter danger it ends in, but not cross any on the way. */
+	private boolean clear(int a, int b, int hazards, int room)
 	{
 		double dx = nodeX(b) - nodeX(a);
 		double dy = nodeY(b) - nodeY(a);
-		int steps = (int) Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 2);
-		boolean safe = !unsafe(a, hazards) && !unsafe(b, hazards);
+		int steps = (int) Math.max(Math.abs(dx), Math.abs(dy));
+		int from = danger(a, hazards);
+		int to = danger(b, hazards);
+		boolean left = from == 0;
+		boolean entered = false;
 		for (int i = 1; i < steps; i++)
 		{
-			int cx = ((int) (nodeX(a) + dx * i / steps) - originX) / CELL;
-			int cy = ((int) (nodeY(a) + dy * i / steps) - originY) / CELL;
-			int c = cy * cols + cx;
-			if (node[c] == 0 || clearance(c) == 0 || safe && unsafe(c, hazards))
+			int cx = ((int) (nodeX(a) + dx * i / steps) - Water.X0) / CELL;
+			int cy = ((int) (nodeY(a) + dy * i / steps) - Water.Y0) / CELL;
+			int c = cy * SeaGraph.COLS + cx;
+			int danger = danger(c, hazards);
+			// less precise about the shore, which the path itself often follows closely
+			if (i % 2 == 0 && (node[c] == 0 || clearance(c) < Math.max(1, room)))
 			{
 				return false;
 			}
+			if (danger > Math.max(from, to) || danger == 0 && entered)
+			{
+				return false;
+			}
+			left |= danger == 0;
+			entered = danger > 0 && left;
 		}
-		return true;
+		return !entered || to > 0;
 	}
 
 	private int nodeX(int c)
 	{
-		return originX + c % cols * CELL + (node[c] & 3);
+		return Water.X0 + c % SeaGraph.COLS * CELL + (node[c] & 3);
 	}
 
 	private int nodeY(int c)
 	{
-		return originY + c / cols * CELL + (node[c] >> 2 & 3);
+		return Water.Y0 + c / SeaGraph.COLS * CELL + (node[c] >> 2 & 3);
 	}
 
 	private int clearance(int c)
@@ -192,17 +216,18 @@ class SeaMap
 		return node[c] >> 4 & 3;
 	}
 
-	/** @param hazards bit set of {@link Hazard}s to stay out of */
-	private boolean unsafe(int c, int hazards)
+	/**
+	 * @param hazards bit set of {@link Hazard}s and creatures to stay away from
+	 * @return 2 for water the boat can't handle, 1 for creatures that can hurt it, 0 when it is safe
+	 */
+	private int danger(int c, int hazards)
 	{
 		int h = link[c] >> 4 & 7;
-		return h != 0 && (hazards & 1 << h - 1) != 0;
-	}
-
-	private int neighbour(int c, int dir)
-	{
-		int n = c + DX[dir] + DY[dir] * cols;
-		return n >= 0 && n < node.length && ((dir < 4 ? link[c] >> dir : link[n] >> dir - 4) & 1) != 0 ? n : -1;
+		if (h != 0 && (hazards & 1 << h - 1) != 0)
+		{
+			return 2;
+		}
+		return keel[c] != 0 && (hazards & Hazard.creature(keel[c])) != 0 ? 1 : 0;
 	}
 
 	/** Dijkstra with a bucket queue; stops once every target is settled. */
@@ -210,14 +235,16 @@ class SeaMap
 	{
 		private final int[] dist = new int[node.length];
 		private final int[] parent = new int[node.length];
-		private final int[][] buckets = new int[BUCKETS][64];
+		private final int[][] buckets = new int[BUCKETS][16];
 		private final int[] sizes = new int[BUCKETS];
 		private final int hazards;
+		private final double[] factor = CLEARANCE_FACTOR.clone();
 		private int pending;
 
-		Search(int from, int hazards, int[] targets)
+		Search(int from, int hazards, int[] targets, int room)
 		{
 			this.hazards = hazards;
+			Arrays.fill(factor, 0, room, TOO_NARROW);
 			Arrays.fill(dist, Integer.MAX_VALUE);
 			boolean[] wanted = new boolean[node.length];
 			int left = 0;
@@ -255,36 +282,50 @@ class SeaMap
 
 		private void expand(int c, int d)
 		{
+			boolean open = clearance(c) == 3;
+			int danger = danger(c, hazards);
 			for (int dir = 0; dir < 8; dir++)
 			{
-				int n = neighbour(c, dir);
+				int n = SeaGraph.linked(link, c, dir);
 				if (n < 0)
 				{
 					continue;
 				}
-				relax(c, n, d);
+				relax(c, n, DX[dir], DY[dir], d);
 				// in open water also allow the in-between headings, as boats have 16 of them
-				if (clearance(c) == 3 && clearance(n) == 3)
+				if (open && clearance(n) == 3)
 				{
 					for (int turn = 1; turn < 8; turn += 6)
 					{
-						int m = neighbour(n, dir + turn & 7);
-						if (m >= 0 && clearance(m) == 3)
+						int then = dir + turn & 7;
+						int m = SeaGraph.linked(link, n, then);
+						if (m >= 0 && dist[m] > d + 1 && clearance(m) == 3 && danger(n, hazards) <= Math.max(danger, danger(m, hazards)))
 						{
-							relax(c, m, d);
+							relax(c, m, DX[dir] + DX[then], DY[dir] + DY[then], d);
 						}
 					}
 				}
 			}
 		}
 
-		private void relax(int c, int n, int d)
+		/**
+		 * Most of the search is spent here.
+		 *
+		 * @param cols how many cells n is east of c
+		 * @param rows how many cells n is north of c
+		 */
+		private void relax(int c, int n, int cols, int rows, int d)
 		{
-			double cost = Math.hypot(nodeX(n) - nodeX(c), nodeY(n) - nodeY(c)) * CLEARANCE_FACTOR[clearance(n)];
-			if (unsafe(n, hazards))
+			// every step costs at least one
+			if (dist[n] <= d + 1)
 			{
-				cost *= HAZARD_FACTOR;
+				return;
 			}
+			int danger = danger(n, hazards);
+			int dx = cols * CELL + (node[n] & 3) - (node[c] & 3);
+			int dy = rows * CELL + (node[n] >> 2 & 3) - (node[c] >> 2 & 3);
+			// much faster than Math.hypot
+			double cost = Math.sqrt(dx * dx + dy * dy) * (danger > 0 ? DANGER_FACTOR[danger] : factor[clearance(n)]);
 			int next = d + Math.max(1, (int) Math.round(cost * SCALE));
 			if (next < dist[n])
 			{

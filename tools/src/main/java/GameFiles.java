@@ -1,25 +1,29 @@
+import com.travellingsailsman.GameMap;
+import com.travellingsailsman.Water;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import net.runelite.api.IndexDataBase;
 import net.runelite.cache.ConfigType;
 import net.runelite.cache.IndexType;
 import net.runelite.cache.ObjectManager;
 import net.runelite.cache.definitions.DBRowDefinition;
 import net.runelite.cache.definitions.ObjectDefinition;
-import net.runelite.cache.definitions.OverlayDefinition;
 import net.runelite.cache.definitions.loaders.DBRowLoader;
-import net.runelite.cache.definitions.loaders.OverlayLoader;
 import net.runelite.cache.fs.Archive;
+import net.runelite.cache.fs.ArchiveFiles;
 import net.runelite.cache.fs.FSFile;
+import net.runelite.cache.fs.Index;
 import net.runelite.cache.fs.Store;
+import net.runelite.cache.index.FileData;
 import net.runelite.cache.region.Location;
 import net.runelite.cache.region.Region;
 import net.runelite.cache.region.RegionLoader;
@@ -27,8 +31,10 @@ import net.runelite.cache.region.RegionLoader;
 /** Reads the game's files, from a copy so that a running client isn't disturbed. */
 class GameFiles implements AutoCloseable
 {
-	/** The surface, in tiles. */
-	static final int X0 = 960, Y0 = 2048, X1 = 4032, Y1 = 4352;
+	/** How close a boat should be able to get to a chart, in tiles. Most can be charted from a little further. */
+	private static final int CHART_FROM = 8;
+	/** An object this close to where a chart is listed is that chart, in tiles. */
+	private static final int NEARBY = 10;
 	/** Caves are mapped north of the surface; the ones with a dock end here. */
 	private static final int CAVES = 8960;
 
@@ -51,9 +57,9 @@ class GameFiles implements AutoCloseable
 		objects = new ObjectManager(store);
 		objects.load();
 		RegionLoader loader = new RegionLoader(store, r -> null);
-		for (int x = X0 >> 6; x < X1 >> 6; x++)
+		for (int x = Water.X0 >> 6; x < Water.X1 >> 6; x++)
 		{
-			for (int y = Y0 >> 6; y < CAVES >> 6; y++)
+			for (int y = Water.Y0 >> 6; y < CAVES >> 6; y++)
 			{
 				Region r = loader.loadRegionFromArchive(x << 8 | y);
 				if (r != null)
@@ -102,64 +108,113 @@ class GameFiles implements AutoCloseable
 		return null;
 	}
 
-	/** Open water, by [y - Y0][x - X0]. */
-	boolean[][] sea() throws IOException
+	/** How many tiles wide and high an object is at this place, the way it is turned there. */
+	int[] size(int object, int x, int y)
 	{
-		Set<Integer> water = new HashSet<>();
-		for (FSFile f : config(ConfigType.OVERLAY))
+		ObjectDefinition o = objects.getObject(object);
+		int[] size = {o.getSizeX(), o.getSizeY()};
+		// most are square, and some of those only appear while playing
+		if (size[0] == size[1])
 		{
-			OverlayDefinition o = new OverlayLoader().load(f.getFileId(), f.getContents());
-			// textured, and blue on the minimap, or greenish for fetid water
-			if (o.getTexture() >= 0 && o.getOtherHue() >= 120 && o.getOtherHue() <= 170)
-			{
-				water.add(f.getFileId());
-			}
+			return size;
 		}
-		boolean[][] sea = new boolean[Y1 - Y0][X1 - X0];
-		for (Region r : regions)
-		{
-			for (int x = 0; x < Region.X; x++)
-			{
-				for (int y = 0; y < Region.Y; y++)
-				{
-					set(sea, r.getBaseX() + x, r.getBaseY() + y, (r.getTileSetting(0, x, y) & 1) == 0 && water.contains(r.getOverlayId(0, x, y) - 1));
-				}
-			}
-		}
+		double closest = NEARBY;
 		for (Region r : regions)
 		{
 			for (Location l : r.getLocations())
 			{
-				int x = l.getPosition().getX();
-				int y = l.getPosition().getY();
-				// under a bridge, the ground is one level up
-				int level = l.getPosition().getZ() - ((r.getTileSetting(1, x - r.getBaseX(), y - r.getBaseY()) & 2) != 0 ? 1 : 0);
-				ObjectDefinition o = objects.getObject(l.getId());
-				if (level != 0 || o == null || o.getInteractType() == 0 || l.getType() > 11 && (l.getType() != 22 || o.getInteractType() != 1) || l.getType() >= 4 && l.getType() <= 8)
+				double d = l.getId() == object ? Math.hypot(l.getPosition().getX() - x, l.getPosition().getY() - y) : NEARBY;
+				if (d < closest)
 				{
-					continue;
-				}
-				boolean turned = (l.getOrientation() & 1) == 1;
-				int w = l.getType() < 9 ? 1 : turned ? o.getSizeY() : o.getSizeX();
-				int h = l.getType() < 9 ? 1 : turned ? o.getSizeX() : o.getSizeY();
-				for (int i = 0; i < w; i++)
-				{
-					for (int j = 0; j < h; j++)
-					{
-						set(sea, x + i, y + j, false);
-					}
+					closest = d;
+					size = size(o, l);
 				}
 			}
 		}
-		return sea;
+		UpdateData.check(closest < NEARBY, "object " + object + " is not on the map near " + x + ", " + y);
+		return size;
 	}
 
-	private static void set(boolean[][] sea, int x, int y, boolean open)
+	private static int[] size(ObjectDefinition o, Location at)
 	{
-		if (x >= X0 && x < X1 && y >= Y0 && y < Y1)
+		return (at.getOrientation() & 1) == 1 ? new int[]{o.getSizeY(), o.getSizeX()} : new int[]{o.getSizeX(), o.getSizeY()};
+	}
+
+	/** The water the way the plugin reads it. */
+	Water water()
+	{
+		GameMap map = new GameMap(index(IndexType.CONFIGS), index(IndexType.MAPS));
+		UpdateData.check(map.read(Long.MAX_VALUE), "some of the map is missing");
+		return map.water();
+	}
+
+	/** The files the way the client hands them to the plugin. */
+	private IndexDataBase index(IndexType type)
+	{
+		Index index = store.getIndex(type);
+		return new IndexDataBase()
 		{
-			sea[y - Y0][x - X0] = open;
+			private int last = -1;
+			private ArchiveFiles files;
+
+			@Override
+			public boolean isOverlayOutdated()
+			{
+				return false;
+			}
+
+			@Override
+			public int[] getFileIds(int group)
+			{
+				Archive archive = index.getArchive(group);
+				return archive == null ? null : Arrays.stream(archive.getFileData()).mapToInt(FileData::getId).toArray();
+			}
+
+			@Override
+			public byte[] loadData(int group, int file)
+			{
+				if (group != last)
+				{
+					try
+					{
+						Archive archive = index.getArchive(group);
+						files = archive.getFiles(store.getStorage().loadArchive(archive));
+						last = group;
+					}
+					catch (IOException e)
+					{
+						throw new UncheckedIOException(e);
+					}
+				}
+				FSFile f = files.findFile(file);
+				return f == null ? null : f.getContents();
+			}
+		};
+	}
+
+	/** The hazard of the water at this place, as its index in {@link UpdateData#HAZARDS}; 0 when there is calm water close enough to chart from. */
+	static int hazardAround(Water sea, int x, int y)
+	{
+		int hazard = 0;
+		double least = Double.MAX_VALUE;
+		for (int dx = -CHART_FROM; dx <= CHART_FROM; dx++)
+		{
+			for (int dy = -CHART_FROM; dy <= CHART_FROM; dy++)
+			{
+				int water = sea.kind(x + dx, y + dy);
+				double d = Math.hypot(dx, dy);
+				if (water == 1 && d <= CHART_FROM)
+				{
+					return 0;
+				}
+				if (water > 1 && d < least)
+				{
+					least = d;
+					hazard = water - 1;
+				}
+			}
 		}
+		return hazard;
 	}
 
 	@Override

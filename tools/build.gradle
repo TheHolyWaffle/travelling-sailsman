@@ -15,6 +15,12 @@ repositories {
 	mavenCentral()
 }
 
+// the plugin reads the map the same way
+sourceSets.main.java {
+	srcDir '../src/main/java'
+	include '*.java', 'com/travellingsailsman/GameMap.java', 'com/travellingsailsman/Water.java'
+}
+
 dependencies {
 	implementation 'net.runelite:cache:latest.release'
 	implementation 'net.runelite:runelite-api:latest.release'
@@ -27,5 +33,5 @@ application {
 
 run {
 	args = [project.findProperty('cache') ?: "${System.getProperty('user.home')}/.runelite/jagexcache/oldschool/LIVE",
-		file('../src/main/resources/com/travellingsailsman').path]
+		file('../src/main/resources/com/travellingsailsman').path, file('../src/test/resources/com/travellingsailsman').path]
 }

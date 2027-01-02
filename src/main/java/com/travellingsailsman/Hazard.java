@@ -4,7 +4,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import net.runelite.api.gameval.VarbitID;
 
-/** Dangerous water. The order matches the hazard index stored in seagraph.bin (0 = calm). */
+/** Dangerous water. {@link Water#kind} numbers them in this order. */
 @Getter
 @RequiredArgsConstructor
 enum Hazard
@@ -15,8 +15,11 @@ enum Hazard
 	KELP("Tangled kelp", "an adamant helm or better", "Build it at a shipyard with Sailing 72 and Construction 59", VarbitID.SAILING_SIDEPANEL_BOAT_TANGLEDKELP_RESISTANT),
 	STORM("Stormy seas", "an oak mast or better", "Build it at a shipyard with Sailing 24 (50 for a sloop) and Construction 11", VarbitID.SAILING_SIDEPANEL_BOAT_STORMRESISTANCE);
 
+	static final int COUNT = values().length;
 	/** Every hazard at once, as a bit set. */
-	static final int ALL = (1 << values().length) - 1;
+	static final int ALL = (1 << COUNT) - 1;
+
+	private static final int KEELS = 8;
 
 	private final String label;
 	/** The least that will do. */
@@ -24,6 +27,22 @@ enum Hazard
 	/** How to get it; levels are from the OSRS Wiki. */
 	private final String how;
 	private final int varbit;
+
+	/**
+	 * Aggressive sea creatures, in the bits after the hazards: one for each keel it can take to not be hurt by them.
+	 *
+	 * @param keel 0 for none, 1 for bronze up to 7 for dragon
+	 */
+	static int creatures(int keel)
+	{
+		return (1 << KEELS) - (1 << keel) << COUNT;
+	}
+
+	/** The bit for creatures that are harmless from this keel on: 1 for bronze up to 8 for none that will do. */
+	static int creature(int harmless)
+	{
+		return 1 << COUNT + harmless - 1;
+	}
 
 	int bit()
 	{

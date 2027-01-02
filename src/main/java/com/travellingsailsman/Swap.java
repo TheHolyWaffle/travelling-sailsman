@@ -25,7 +25,7 @@ class Swap
 
 	String name()
 	{
-		return boat.getSize().toString().toLowerCase();
+		return boat.name();
 	}
 
 	/** Where to walk to after docking. */
@@ -38,6 +38,7 @@ class Swap
 	{
 		String fetch = boat.getPort() == Boat.CAPSIZED ? "recover your capsized " + name()
 			: boat.getPort() == Boat.LOST ? "recover your " + name() + ", which is lost at sea"
+			: boat.getPort() == Boat.BOTTLED ? "recover your " + name() + ", which is in a bottle"
 			: "bring your " + name() + " here";
 		return "Dock at " + dock.getName() + (shipwright == null ? " and board your " + name() : ", pay the shipwright to " + fetch + ", then board it");
 	}

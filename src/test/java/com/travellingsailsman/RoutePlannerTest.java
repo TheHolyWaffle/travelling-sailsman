@@ -5,20 +5,24 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 import net.runelite.api.coords.WorldPoint;
 import org.junit.Test;
 
 public class RoutePlannerTest
 {
-	private static final RoutePlanner PLANNER = new RoutePlanner(TestWorld.MAP, TestWorld.DATA);
+	private static final RoutePlanner PLANNER = TestWorld.PLANNER;
 	private static final WorldPoint START = PlayerState.PORT_SARIM;
 	private final PlayerState player = TestWorld.maxed().build();
 
-	private List<Stop> plan(List<Stop> stops, DrinkPolicy drinks, boolean carry, int millis)
+	private List<Stop> plan(List<Stop> stops, DrinkPolicy drinks, boolean carry)
 	{
-		return PLANNER.order(START, stops, 0, drinks, carry, false, millis, () -> false);
+		return PLANNER.order(START, stops, player, drinks, carry, false, TestWorld.STEPS, () -> false, percent -> { });
 	}
 
 	@Test
@@ -26,7 +30,7 @@ public class RoutePlannerTest
 	{
 		List<Stop> stops = TestWorld.stops(player, c -> true);
 		long t = System.nanoTime();
-		List<Stop> route = plan(stops, DrinkPolicy.SHORTCUT, true, 2000);
+		List<Stop> route = plan(stops, DrinkPolicy.SHORTCUT, true);
 		long planned = System.nanoTime();
 		Route built = PLANNER.build(START, route, 0);
 		long done = System.nanoTime();
@@ -43,7 +47,7 @@ public class RoutePlannerTest
 		for (DrinkPolicy p : new DrinkPolicy[]{DrinkPolicy.LAST, DrinkPolicy.SKIP})
 		{
 			List<Stop> s = p == DrinkPolicy.SKIP ? TestWorld.stops(player, c -> c.getDrink() == null || !c.getDrink().movesBoat()) : stops;
-			System.out.printf("teleport drinks %-18s %.0f tiles%n", p, PLANNER.build(START, plan(s, p, true, 2000), 0).tiles());
+			System.out.printf("teleport drinks %-18s %.0f tiles%n", p, PLANNER.build(START, plan(s, p, true), 0).tiles());
 		}
 	}
 
@@ -97,8 +101,8 @@ public class RoutePlannerTest
 	public void respectsStationAndDrinkSettings()
 	{
 		List<Stop> stops = TestWorld.stops(player, c -> c.getId() % 2 == 0 || c.getDrink() != null || c.getType() == ChartType.WEATHER);
-		checkRules(plan(stops, DrinkPolicy.SHORTCUT, false, 600), false);
-		List<Stop> last = plan(stops, DrinkPolicy.LAST, true, 600);
+		checkRules(plan(stops, DrinkPolicy.SHORTCUT, false), false);
+		List<Stop> last = plan(stops, DrinkPolicy.LAST, true);
 		checkRules(last, true);
 		boolean jumped = false;
 		for (Stop s : last)
@@ -130,8 +134,26 @@ public class RoutePlannerTest
 		Chart village = TestWorld.DATA.getCharts().get(81);
 		Chart tree = TestWorld.DATA.getCharts().get(99);
 		List<Stop> stops = List.of(Stop.of(tree, Stop.Stage.NONE, player).get(0), Stop.of(village, Stop.Stage.NONE, player).get(0));
-		List<Stop> order = PLANNER.order(village.getBoat(), stops, 0, DrinkPolicy.SHORTCUT, true, false, 100, () -> false);
+		List<Stop> order = TestWorld.order(PLANNER, village.getBoat(), stops, player, false);
 		assertEquals(List.of(village, tree), order.stream().map(Stop::getChart).collect(java.util.stream.Collectors.toList()));
+	}
+
+	/** Leaving it for the way back would save a few tiles. */
+	@Test
+	public void chartsWhatItPassesInsteadOfComingBack()
+	{
+		// next to the boat, then a duck to the west and the rest to the east
+		int kraken = 340;
+		Set<Integer> ids = Set.of(kraken, 328, 158, 163);
+		WorldPoint beside = new WorldPoint(1858, 3181, 0);
+		List<Stop> route = TestWorld.order(PLANNER, beside, TestWorld.stops(player, c -> ids.contains(c.getId())), player, false);
+		assertEquals(List.of(kraken, 328, 158, 163), route.stream().map(s -> s.getChart().getId()).collect(Collectors.toList()));
+
+		List<Stop> later = List.of(route.get(1), route.get(0), route.get(2), route.get(3));
+		double saved = PLANNER.build(beside, route, 0).tiles() - PLANNER.build(beside, later, 0).tiles();
+		assertTrue(saved + " tiles", saved > 0 && saved < 30);
+		// also when a route that leaves it for later is improved
+		assertEquals(route, TestWorld.order(PLANNER, beside, later, player, true));
 	}
 
 	@Test
@@ -140,7 +162,7 @@ public class RoutePlannerTest
 		Chart w = TestWorld.DATA.getCharts().stream().filter(c -> c.getType() == ChartType.WEATHER).findFirst().get();
 		List<Stop> stops = TestWorld.stops(player, c -> c != w && c.getId() < 40);
 		stops.addAll(Stop.of(w, Stop.Stage.STATION_EMPTY, player));
-		List<Stop> route = plan(stops, DrinkPolicy.SHORTCUT, true, 200);
+		List<Stop> route = plan(stops, DrinkPolicy.SHORTCUT, true);
 		assertEquals(stops.size(), route.size());
 		int read = route.indexOf(route.stream().filter(s -> s.getChart() == w && s.getKind() == Stop.Kind.READING).findFirst().get());
 		int back = route.indexOf(route.stream().filter(s -> s.getChart() == w && s.getKind() == Stop.Kind.RETURN).findFirst().get());
@@ -159,7 +181,7 @@ public class RoutePlannerTest
 			Route route = PLANNER.build(START, Stop.of(c, Stop.Stage.NONE, player).subList(0, 1), 0);
 			List<WorldPoint> course = route.next().getPath();
 			WorldPoint end = course.get(course.size() - 1);
-			for (int i = 1; i < course.size() && !course.get(i - 1).equals(PLANNER.approach(c.getBoat())); i++)
+			for (int i = 1; i < course.size() && !course.get(i - 1).equals(TestWorld.MAP.point(TestWorld.MAP.nearest(c.getBoat()))); i++)
 			{
 				WorldPoint a = course.get(i - 1);
 				WorldPoint b = course.get(i);
@@ -193,18 +215,42 @@ public class RoutePlannerTest
 		assertTrue(trims > 8 * searches);
 	}
 
+	/** Whatever was planned before. The planner never looks at the time, so a busy computer makes no difference either. */
+	@Test
+	public void findsTheSameRouteEveryTime()
+	{
+		List<Stop> stops = TestWorld.stops(player, c -> c.getId() < 60);
+		RoutePlanner fresh = new RoutePlanner(TestWorld.MAP, TestWorld.DATA);
+		assertEquals(plan(stops, DrinkPolicy.SHORTCUT, true), TestWorld.order(fresh, START, stops, player, false));
+	}
+
+	@Test
+	public void tellsHowFarItIs()
+	{
+		List<Integer> percent = Collections.synchronizedList(new ArrayList<>());
+		RoutePlanner fresh = new RoutePlanner(TestWorld.MAP, TestWorld.DATA);
+		List<Stop> stops = TestWorld.stops(player, c -> c.getId() < 30);
+		List<Stop> route = fresh.order(START, stops, player, DrinkPolicy.SHORTCUT, true, false, 20_000, () -> false, percent::add);
+		assertEquals("only goes up", new ArrayList<>(new TreeSet<>(percent)), percent);
+		assertTrue(percent + "", percent.size() > 50 && percent.get(0) < 10 && percent.get(percent.size() - 1) == 99);
+		// nothing left to calculate, and fewer steps
+		percent.clear();
+		fresh.order(START, route, player, DrinkPolicy.SHORTCUT, true, true, 20_000, () -> false, percent::add);
+		assertTrue(percent + "", percent.size() > 50 && percent.get(percent.size() - 1) == 99);
+	}
+
 	@Test
 	public void warmPlanStaysClose()
 	{
-		List<Stop> route = plan(TestWorld.stops(player, c -> c.getId() < 200), DrinkPolicy.SHORTCUT, true, 1500);
+		List<Stop> route = plan(TestWorld.stops(player, c -> c.getId() < 200), DrinkPolicy.SHORTCUT, true);
 		double before = PLANNER.build(START, route, 0).tiles();
-		List<Stop> again = PLANNER.order(START, route, 0, DrinkPolicy.SHORTCUT, true, true, 300, () -> false);
+		List<Stop> again = TestWorld.order(PLANNER, START, route, player, true);
 		assertTrue(PLANNER.build(START, again, 0).tiles() < before * 1.02);
 	}
 
 	private static Boat raft(int port)
 	{
-		return new Boat(1, BoatSize.RAFT, port, TestWorld.ALL_HAZARDS);
+		return new Boat(1, BoatSize.RAFT, port, Hazard.ALL);
 	}
 
 	private static PlayerState.PlayerStateBuilder skiffAnd(Boat raft)
@@ -214,7 +260,7 @@ public class RoutePlannerTest
 
 	private static List<Stop> order(PlayerState p, WorldPoint start, java.util.function.Predicate<Chart> which)
 	{
-		return PLANNER.order(start, TestWorld.stops(p, which), p, DrinkPolicy.SHORTCUT, true, false, 400, () -> false);
+		return TestWorld.order(PLANNER, start, TestWorld.stops(p, which), p, false);
 	}
 
 	private static List<Stop> switches(List<Stop> route)
@@ -258,7 +304,7 @@ public class RoutePlannerTest
 	@Test
 	public void fetchesTheRaftFromAShipwright()
 	{
-		for (int port : new int[]{Boat.CAPSIZED, Boat.LOST})
+		for (int port : new int[]{Boat.LOST, Boat.CAPSIZED, Boat.BOTTLED})
 		{
 			PlayerState p = skiffAnd(raft(port)).build();
 			Swap swap = switches(order(p, START, p::isTooBig)).get(0).getSwap();
@@ -291,9 +337,9 @@ public class RoutePlannerTest
 	@Test
 	public void usesSeveralSmallerBoats()
 	{
-		Boat skiff = new Boat(3, BoatSize.SKIFF, 29, TestWorld.ALL_HAZARDS & ~Hazard.CRYSTAL.bit());
+		Boat skiff = new Boat(3, BoatSize.SKIFF, 29, Hazard.ALL & ~Hazard.CRYSTAL.bit());
 		PlayerState p = TestWorld.maxed().boat(BoatSize.SLOOP).slot(2).dock(TestWorld.DATA.getDocks().get(1))
-			.spare(raft(1)).spare(skiff).spare(new Boat(4, BoatSize.RAFT, 30, TestWorld.ALL_HAZARDS)).build();
+			.spare(raft(1)).spare(skiff).spare(new Boat(4, BoatSize.RAFT, 30, Hazard.ALL)).build();
 		for (boolean alone : new boolean[]{true, false})
 		{
 			List<Stop> route = order(p, START, c -> p.isTooBig(c) || !alone && c.getId() % 9 == 0);
