@@ -79,8 +79,10 @@ class SeaLayer
 	/** From the boat that is looked at to the world it sails in; null in that world itself. */
 	private Projection afloat;
 	private final float[] moved = new float[4];
-	/** The corners of a model in the world, and where they are in the picture; not a number when behind the camera. */
-	/** The last places in these are for where the edge of the view cuts through a triangle. */
+	/**
+	 * The corners of a model in the world, and where they are in the picture; not a number when behind the camera. The last
+	 * places are for where the edge of the view cuts through a triangle.
+	 */
 	private double[] x = {};
 	private double[] y = {};
 	private double[] z = {};
