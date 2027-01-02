@@ -7,7 +7,6 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
 import java.awt.Stroke;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
@@ -16,6 +15,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.client.util.ColorUtil;
 
 /** Draws a route on a map, independent of the game client so it can be tested. */
 class RouteMapPainter
@@ -27,10 +27,10 @@ class RouteMapPainter
 
 	private static final int NUMBERED = 12;
 	private static final Color SHADOW = new Color(0, 0, 0, 150);
-	private static final Stroke CASING = new BasicStroke(4.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-	private static final Stroke LINE = new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-	private static final Stroke NEXT_CASING = new BasicStroke(7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-	private static final Stroke NEXT_LINE = new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+	private static final Stroke CASING = Lines.round(4.5f);
+	private static final Stroke LINE = Lines.round(2f);
+	private static final Stroke NEXT_CASING = Lines.round(7f);
+	private static final Stroke NEXT_LINE = Lines.round(4f);
 	private static final Stroke JUMP = new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, new float[]{3, 6}, 0);
 
 	private BufferedImage drawn;
@@ -94,8 +94,7 @@ class RouteMapPainter
 
 	private static void draw(Graphics2D g, Route route, Projection map, Rectangle view, int stops, Color next, Color later, Font font)
 	{
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+		Lines.smooth(g);
 		List<Route.Leg> legs = route.getLegs();
 		int n = Math.min(stops, legs.size());
 		Rectangle visible = new Rectangle(view);
@@ -107,25 +106,15 @@ class RouteMapPainter
 			Route.Leg leg = legs.get(i);
 			Path2D.Double line = line(leg.line(), map);
 			Color c = i == 0 ? next : fade(later, i);
-			if (line != null && line.intersects(visible) || line != null && i == 0)
+			if (line != null && (i == 0 || line.intersects(visible)))
 			{
-				g.setColor(new Color(0, 0, 0, i == 0 ? 170 : c.getAlpha() / 2));
-				g.setStroke(i == 0 ? NEXT_CASING : CASING);
-				g.draw(line);
-				g.setColor(c);
-				g.setStroke(i == 0 ? NEXT_LINE : LINE);
-				g.draw(line);
+				Lines.draw(g, line, i == 0 ? NEXT_CASING : CASING, i == 0 ? 170 : c.getAlpha() / 2, i == 0 ? NEXT_LINE : LINE, c);
 			}
 			if (leg.getStop().isJump() && i + 1 < n)
 			{
-				List<WorldPoint> jump = List.of(leg.getStop().getTarget(), leg.getStop().getEnd());
-				Path2D.Double hop = line(jump, map);
-				if (hop != null)
-				{
-					g.setColor(fade(leg.getStop().getChart().getType().getColor(), i));
-					g.setStroke(JUMP);
-					g.draw(hop);
-				}
+				g.setColor(fade(leg.getStop().color(), i));
+				g.setStroke(JUMP);
+				g.draw(line(List.of(leg.getStop().getTarget(), leg.getStop().getEnd()), map));
 			}
 		}
 
@@ -143,10 +132,9 @@ class RouteMapPainter
 				continue;
 			}
 			double r = i == 0 ? 9 : i < NUMBERED ? 7.5 : 3.5;
-			Color fill = s.color();
 			g.setColor(i == 0 ? next : SHADOW);
 			g.fill(new Ellipse2D.Double(p.x - r - 1.5, p.y - r - 1.5, 2 * r + 3, 2 * r + 3));
-			g.setColor(fill);
+			g.setColor(s.color());
 			g.fill(new Ellipse2D.Double(p.x - r, p.y - r, 2 * r, 2 * r));
 			if (i < NUMBERED)
 			{
@@ -158,7 +146,7 @@ class RouteMapPainter
 	private static Color fade(Color c, int i)
 	{
 		double strength = i < NUMBERED ? 0.95 : Math.max(0.35, 0.75 - i / 200.0);
-		return new Color(c.getRed(), c.getGreen(), c.getBlue(), (int) (c.getAlpha() * strength));
+		return ColorUtil.colorWithAlpha(c, (int) (c.getAlpha() * strength));
 	}
 
 	private static Path2D.Double line(List<WorldPoint> points, Projection map)
