@@ -21,11 +21,9 @@ class Overview
 
 	Status status;
 	PlayerState player;
-	/** Region group to number of charts done. */
-	Map<String, Integer> done;
 	/** Charts that would be in a new route. */
 	int ready;
-	/** Charts that are picked but not in the route, by why. */
+	/** The other charts, by why not. */
 	Map<Filter.Reason, List<Chart>> leftOut;
 	Route route;
 	int xp;
@@ -45,7 +43,6 @@ class Overview
 
 	static Overview of(Status status, PlayerState player, Filter filter, ChartData data, Route route, double speed, boolean outdated, String message, String boarding, Guide guide, boolean showAnswers)
 	{
-		Map<String, Integer> done = new HashMap<>();
 		Map<Filter.Reason, List<Chart>> leftOut = new EnumMap<>(Filter.Reason.class);
 		Map<String, String> lockedRegions = new HashMap<>();
 		Map<ChartType, String> lockedTypes = new EnumMap<>(ChartType.class);
@@ -81,17 +78,13 @@ class Overview
 				{
 					ready++;
 				}
-				else if (r == Filter.Reason.DONE)
-				{
-					done.merge(c.getGroup(), 1, Integer::sum);
-				}
 				else
 				{
 					leftOut.computeIfAbsent(r, k -> new ArrayList<>()).add(c);
 				}
 			}
 		}
-		return new Overview(status, player, done, ready, leftOut, route, player == null ? 0 : xp(route, player, data), speed, outdated, message, boarding, lockedRegions, lockedTypes, lockedCharts, guide, showAnswers);
+		return new Overview(status, player, ready, leftOut, route, player == null ? 0 : xp(route, player, data), speed, outdated, message, boarding, lockedRegions, lockedTypes, lockedCharts, guide, showAnswers);
 	}
 
 	/** XP for the charts on the route, plus every completion bonus the route finishes. */

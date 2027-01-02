@@ -511,19 +511,11 @@ class TravellingSailsmanPanel extends PluginPanel
 		showSelection();
 		PlayerState p = o.getPlayer();
 		boat.setText(p == null ? "Log in to see your charts" : "<html>" + boatLine(p) + "</html>");
-		for (Map.Entry<String, Map<String, List<Chart>>> ocean : data.getRegions().entrySet())
+		data.getRegions().forEach((ocean, seas) ->
 		{
-			int done = 0;
-			int total = 0;
-			for (Map.Entry<String, List<Chart>> sea : ocean.getValue().entrySet())
-			{
-				int d = o.getDone().getOrDefault(sea.getKey(), 0);
-				progress(groupCounts.get(sea.getKey()), d, sea.getValue().size());
-				done += d;
-				total += sea.getValue().size();
-			}
-			progress(oceanCounts.get(ocean.getKey()), done, total);
-		}
+			seas.forEach((sea, charts) -> progress(groupCounts.get(sea), charts));
+			progress(oceanCounts.get(ocean), seas.values().stream().flatMap(List::stream).collect(Collectors.toList()));
+		});
 
 		ready.setText(p == null ? "" : o.getReady() == 0 && !following(o) ? "Nothing left to chart here" : o.getReady() + (o.getReady() == 1 ? " chart" : " charts") + " to go");
 		leftOut.removeAll();
@@ -665,10 +657,11 @@ class TravellingSailsmanPanel extends PluginPanel
 		return (p.getBoat() == null ? "Your boat" : p.getBoat().toString()) + (missing.length() == 0 ? ", ready for every sea" : ". Can't enter yet: " + missing);
 	}
 
-	private static void progress(JLabel label, int done, int total)
+	private void progress(JLabel label, List<Chart> charts)
 	{
-		label.setText(done + "/" + total);
-		label.setForeground(done == total ? ColorScheme.PROGRESS_COMPLETE_COLOR : ColorScheme.LIGHT_GRAY_COLOR);
+		long charted = charts.stream().filter(c -> done.contains(c.getId())).count();
+		label.setText(charted + "/" + charts.size());
+		label.setForeground(charted == charts.size() ? ColorScheme.PROGRESS_COMPLETE_COLOR : ColorScheme.LIGHT_GRAY_COLOR);
 	}
 
 	private static boolean following(Overview o)
