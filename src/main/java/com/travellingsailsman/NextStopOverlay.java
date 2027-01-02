@@ -72,16 +72,16 @@ class NextStopOverlay extends OverlayPanel
 			{
 				text(missing, WARNING);
 			}
-			if (stop.getKind() == Stop.Kind.CHART && chart.getDrink() != null)
+			if (stop.warning() != null)
 			{
-				text(chart.getDrink().getWarning(), WARNING);
+				text(stop.warning(), WARNING);
 			}
 			if (!stop.isSwitch() && chart.getMaxBoat() != null && plugin.isBoatTooBig(chart))
 			{
 				text("Easier with a " + chart.getMaxBoat().toString().toLowerCase(), WARNING);
 			}
 			line("Distance", Math.round(leg.getTiles()) + " tiles");
-			route.getLegs().stream().skip(1).map(Route.Leg::getStop).filter(s -> stop.isSwitch() || s.getChart() != chart).findFirst()
+			route.stops().skip(1).filter(s -> stop.isSwitch() || s.getChart() != chart).findFirst()
 				.ifPresent(s -> line("Then", s.title()));
 		}
 		bar(progress);

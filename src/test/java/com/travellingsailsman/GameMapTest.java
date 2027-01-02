@@ -9,8 +9,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 import net.runelite.api.IndexDataBase;
 import net.runelite.api.gameval.ObjectID;
@@ -75,7 +78,7 @@ public class GameMapTest
 	}
 
 	@Before
-	public void map()
+	public void files()
 	{
 		Map<Integer, byte[]> overlays = Map.of(
 			LAND, bytes(1, 90, 140, 30, 2, 7, 7, 90, 140, 30, 0),
@@ -138,9 +141,14 @@ public class GameMapTest
 
 	private Water read()
 	{
-		GameMap map = new GameMap(config, maps);
+		return map().water();
+	}
+
+	private GameMap map(Integer... wanted)
+	{
+		GameMap map = new GameMap(config, maps, Set.of(wanted));
 		assertTrue(map.read(Long.MAX_VALUE));
-		return map.water();
+		return map;
 	}
 
 	@Test
@@ -166,7 +174,11 @@ public class GameMapTest
 			new int[]{ROCK, 10, 10, 0, 10, 0}, new int[]{ROCK, 20, 10, 0, 10, 1}, new int[]{ROCK, 30, 30, 0, 10, 0}, new int[]{ROCK, 40, 10, 0, 22, 0}, new int[]{ROCK, 50, 10, 1, 10, 0},
 			new int[]{SEAWEED, 10, 20, 0, 10, 0}, new int[]{STRANGE, 20, 20, 0, 10, 0}, new int[]{ARCH, 30, 20, 0, 10, 0},
 			new int[]{ObjectID.SAILING_FETID_POOL_2X2, 40, 40, 0, 10, 0})});
-		Water water = read();
+		GameMap map = map(ROCK);
+		Water water = map.water();
+		List<String> places = new ArrayList<>();
+		map.objects().all(ROCK).forEach(a -> places.add(a.getX() - X + "," + (a.getY() - Y) + " " + a.getWidth() + "x" + a.getHeight()));
+		assertEquals(List.of("10,10 2x3", "20,10 3x2", "40,10 2x3"), places);
 		assertFalse(water.isOpen(X + 11, Y + 12));
 		assertTrue("2 wide", water.isOpen(X + 12, Y + 10));
 		assertFalse("turned", water.isOpen(X + 22, Y + 11));
@@ -186,7 +198,7 @@ public class GameMapTest
 	public void waitsForWhatIsStillBeingDownloaded()
 	{
 		byte[][] late = regions.put(HERE, new byte[][]{null, null});
-		GameMap map = new GameMap(config, maps);
+		GameMap map = new GameMap(config, maps, Set.of());
 		assertFalse(map.read(Long.MAX_VALUE));
 		assertFalse(map.read(Long.MAX_VALUE));
 		regions.put(HERE, late);
@@ -204,7 +216,7 @@ public class GameMapTest
 	@Test(timeout = 20_000)
 	public void readsABitAtATime()
 	{
-		GameMap map = new GameMap(config, maps);
+		GameMap map = new GameMap(config, maps, Set.of());
 		int times = 1;
 		// even when there is no time at all
 		while (!map.read(0))

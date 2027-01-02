@@ -158,7 +158,7 @@ public class SeaMapTest
 
 	private static void safeWay(int hazards)
 	{
-		List<Chart> charts = TestWorld.DATA.getCharts().stream().filter(c -> c.getHazard() == null || (hazards & c.getHazard().bit()) == 0).collect(Collectors.toList());
+		List<Chart> charts = TestWorld.DATA.getCharts().stream().filter(c -> c.isSafe(hazards)).collect(Collectors.toList());
 		int[] to = charts.stream().mapToInt(c -> MAP.nearest(c.getBoat())).toArray();
 		float[] sailing = MAP.distances(MAP.nearest(PlayerState.PORT_SARIM), to, hazards);
 		IntStream.range(0, to.length).parallel().forEach(i ->

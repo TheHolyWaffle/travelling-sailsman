@@ -1,5 +1,6 @@
 package com.travellingsailsman;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -57,6 +58,8 @@ public class PilotTest
 			List<Stop> stops = TestWorld.stops(p, c -> c.getId() % 5 == 0 && (c.getMaxBoat() == null || size.ordinal() <= c.getMaxBoat().ordinal()));
 			Route route = TestWorld.PLANNER.build(PlayerState.PORT_SARIM, TestWorld.order(TestWorld.PLANNER, PlayerState.PORT_SARIM, stops, p, false), 0);
 			Pilot.Pose at = START;
+			// at a dock the boat lies next to the buoy, but nobody knows how
+			boolean docked = false;
 			double planned = 0;
 			double sailed = 0;
 			int places = 0;
@@ -72,7 +75,7 @@ public class PilotTest
 				sailed += c.length();
 				int wrong = 0;
 				double[] before = null;
-				for (double d = 4; d < c.length() - 0.5; d += 0.5, places++)
+				for (double d = docked ? hull.getLength() : 4; d < c.length() - 0.5; d += 0.5, places++)
 				{
 					double[] a = c.point(d);
 					double[] b = c.point(d + 0.5);
@@ -99,6 +102,7 @@ public class PilotTest
 					aground.add(leg.getStop().title() + " " + wrong);
 				}
 				Stop s = leg.getStop();
+				docked = s.isJump();
 				at = s.isJump() ? Pilot.Pose.at(s.getEnd()) : c.end();
 			}
 			System.out.printf("%s: %d legs of %.0f tiles, planned %.0f; aground %s; %d of %d bends are sharp%n", size, route.getLegs().size(), sailed, planned, aground, sharp, bends);
@@ -158,7 +162,7 @@ public class PilotTest
 	public void staysOutOfWhatTheNextBoatCannotHandle()
 	{
 		Boat raft = new Boat(2, BoatSize.RAFT, 1, FETID);
-		Stop change = Stop.change(new Swap(new Dock("here", NEAR_FETID, NEAR_FETID, 0), raft, 1, null, false));
+		Stop change = Stop.change(new Swap(new Dock("here", NEAR_FETID, NEAR_FETID, 0, 1, null), raft, 1, null, false));
 		// as if the planner knew no better, so that it is up to the pilot
 		Route plan = TestWorld.PLANNER.build(NEAR_FETID, List.of(change, pastFetid()), 0);
 		Pilot.Pose here = Pilot.Pose.at(NEAR_FETID);
@@ -209,9 +213,9 @@ public class PilotTest
 		assertEquals(0, Hull.heading(0));
 		assertEquals(4, Hull.heading(512));
 		assertEquals(0, Hull.heading(2047));
-		org.junit.Assert.assertArrayEquals(new int[]{0, -8}, Hull.step(0, 2));
-		org.junit.Assert.assertArrayEquals(new int[]{-8, 0}, Hull.step(4, 2));
-		org.junit.Assert.assertArrayEquals(new int[]{6, 6}, Hull.step(10, 2));
+		assertArrayEquals(new int[]{0, -8}, Hull.step(0, 2));
+		assertArrayEquals(new int[]{-8, 0}, Hull.step(4, 2));
+		assertArrayEquals(new int[]{6, 6}, Hull.step(10, 2));
 		// the sloop turns near its stern, so most of it is in front
 		assertEquals(7, Hull.of(BoatSize.SLOOP).front(), 0);
 	}
@@ -226,7 +230,7 @@ public class PilotTest
 		assertEquals("it crosses itself there, but the boat has only just started", 0.5, c.along(0.5, 0), 0.001);
 		Course left = c.after(13);
 		assertEquals(37, left.length(), 0.001);
-		org.junit.Assert.assertArrayEquals(c.point(30), left.point(17), 0.001);
+		assertArrayEquals(c.point(30), left.point(17), 0.001);
 		assertEquals(3, left.end().getHeading());
 		assertEquals("past the end", 0, c.after(60).length(), 0.001);
 	}

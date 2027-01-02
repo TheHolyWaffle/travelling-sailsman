@@ -2,7 +2,9 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.travellingsailsman.Water;
+import com.travellingsailsman.GameMap;
+import com.travellingsailsman.GameTables;
+import com.travellingsailsman.MapObjects;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -22,42 +24,34 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import net.runelite.api.gameval.DBTableID;
+import net.runelite.api.gameval.DBTableID.SailingChartingCore;
+import net.runelite.api.gameval.DBTableID.SailingDock;
+import net.runelite.api.gameval.DBTableID.SailingSea;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.NpcID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
 
 /**
- * Writes every data file of the plugin.
- * From the OSRS Wiki: where each chart is, its level, directions, riddle answers and completion XP.
- * From the game's files: docks, hazards, water, and which object, NPC and progress flag belongs to a chart.
+ * Writes every data file of the plugin: what the client can't tell it while it runs.
+ * From the OSRS Wiki: where charts are that aren't objects on the map, riddle answers, boat limits and completion XP.
+ * From the names RuneLite gives to things: which objects, NPC and bottles belong to a chart or a dock.
+ * For the tests it also writes what the client does tell.
  *
- * usage: UpdateData (game cache dir) (output dir)
+ * usage: UpdateData (game cache dir) (output dir) (output dir for the tests)
  */
 public class UpdateData
 {
 	private static final Map<String, String> TYPES = Map.of("Generic", "GENERIC", "Spyglass", "SPYGLASS", "Crate", "DRINK_CRATE",
 		"Current", "CURRENT_DUCK", "Diving", "MERMAID_GUIDE", "Weather", "WEATHER");
-	private static final Map<String, String> BONUS = Map.of("CURRENT_DUCK", "Bonus currents", "DRINK_CRATE", "Bonus drinks",
-		"MERMAID_GUIDE", "Bonus dives", "WEATHER", "Bonus weather");
-	static final List<String> HAZARDS = List.of("-", "ICE", "CRYSTAL", "FETID", "KELP", "STORM");
-	private static final Map<String, String> HAZARD = Map.of("Icy seas", "ICE", "Crystal-flecked waters", "CRYSTAL", "Fetid waters", "FETID",
-		"Tangled kelp", "KELP", "Stormy seas", "STORM");
-	private static final Map<String, Pattern> PLACE = Map.of(
-		"GENERIC", Pattern.compile("(?:Find|Look at|Interact with) (.*?)\\.(?: |$)"),
-		"SPYGLASS", Pattern.compile("spyglass to (.*?)\\.(?: |$)"),
-		"DRINK_CRATE", Pattern.compile("[Ss]ealed crate (.*?)(?: and sample|\\.)"),
-		"CURRENT_DUCK", Pattern.compile("[Tt]est the currents? (.*?)\\.(?: |$)"),
-		"MERMAID_GUIDE", Pattern.compile("water depth (.*?)\\.(?: |$)"),
-		"WEATHER", Pattern.compile("local weather (.*?)\\.(?: |$)"));
 	private static final Pattern BOAT = Pattern.compile("(raft|skiff) is (necessary|recommended)");
 	/** Charts on foot the game doesn't list a dock for: Cape Conch and the cave on the Pandemonium. */
 	private static final Map<Integer, Integer> WALK = Map.of(58, 17, 357, 1);
@@ -66,6 +60,7 @@ public class UpdateData
 		33, "SAILING_CHARTING_GENERIC_ROWBOAT_STRAIT_OF_KHAZARD");
 	/** How far apart, in tiles, two positions of a chart can be before one of them must be wrong. */
 	private static final int FAR = 30;
+	static final String NOWHERE = "-\t-";
 	private static final String CRATE = "SAILING_CHARTING_DRINK_CRATE_";
 
 	public static void main(String[] args) throws Exception
@@ -86,57 +81,60 @@ public class UpdateData
 
 		try (GameFiles game = new GameFiles(new File(args[0])))
 		{
-			Water water = game.water();
-			Map<Integer, Object[][]> hazardRows = game.rows(DBTableID.SailingSeaHazard.ID);
-			Map<Integer, Object[][]> dockRows = game.rows(DBTableID.SailingDock.ID);
-			Map<Integer, Object[][]> tasks = new TreeMap<>();
-			game.rows(DBTableID.SailingChartingCore.ID).values().forEach(r -> tasks.put((Integer) r[DBTableID.SailingChartingCore.COL_UNIQUE_ID][0], r));
+			GameTables tables = game.tables();
+			Map<Integer, GameTables.Row> tasks = new TreeMap<>();
+			tables.table(SailingChartingCore.ID).values().forEach(r -> tasks.put(r.number(SailingChartingCore.COL_UNIQUE_ID), r));
+			int firstFlag = varbits.get("SAILING_CHARTING_GENERIC_BOARD_PORT_SARIM_COMPLETE");
 
-			Map<Integer, int[]> gangplanks = new TreeMap<>();
-			List<String> docks = new ArrayList<>();
-			List<Object[][]> sorted = new ArrayList<>(dockRows.values());
-			sorted.sort(Comparator.comparingInt(r -> (Integer) r[DBTableID.SailingDock.COL_DOCK_ID][0]));
-			for (Object[][] r : sorted)
+			Map<Integer, int[]> dockObjects = new TreeMap<>();
+			for (GameTables.Row r : tables.table(SailingDock.ID).values())
 			{
-				int id = (Integer) r[DBTableID.SailingDock.COL_DOCK_ID][0];
-				String name = (String) r[DBTableID.SailingDock.COL_NICE_NAME][0];
-				String key = name.toUpperCase().replace("'", "").replace(' ', '_').replace("CAVERN", "CAVE");
-				int object = objects.getOrDefault("SAILING_GANGPLANK_" + key, objects.getOrDefault("SAILING_MOORING_" + key, -1));
-				int[] plank = game.find(object);
-				int[] buoy = game.find(objects.getOrDefault("SAILING_DOCKING_BUOY_" + key, -1));
-				if (plank == null || buoy == null)
-				{
-					System.out.println("skipped dock " + id + " " + name + ": not on the map");
-					continue;
-				}
-				gangplanks.put(id, plank);
-				docks.add(row(id, name, buoy[0], buoy[1], plank[0], plank[1], object));
+				String key = r.text(SailingDock.COL_NICE_NAME).toUpperCase().replace("'", "").replace(' ', '_').replace("CAVERN", "CAVE");
+				Integer buoy = objects.get("SAILING_DOCKING_BUOY_" + key);
+				Integer plank = objects.getOrDefault("SAILING_GANGPLANK_" + key, objects.get("SAILING_MOORING_" + key));
+				check(buoy != null && plank != null, "no gangplank or buoy is named after " + key);
+				dockObjects.put(r.number(SailingDock.COL_DOCK_ID), new int[]{buoy, plank});
 			}
-			write(out, "docks.tsv", "game dock id\tname\tmooring x\ty\tgangplank x\ty\tobject", docks);
+			Map<Integer, Integer> oddities = new TreeMap<>();
+			for (int id : tasks.keySet())
+			{
+				String flag = chartFlag.getOrDefault(firstFlag + id, "");
+				if (flag.startsWith("SAILING_CHARTING_GENERIC"))
+				{
+					oddities.put(id, objects.get(OBJECT.getOrDefault(id, flag)));
+				}
+			}
+			Set<Integer> wanted = new TreeSet<>(oddities.values());
+			dockObjects.values().forEach(o -> wanted.addAll(List.of(o[0], o[1])));
+			wanted.addAll(List.of(ObjectID.SAILING_CHARTING_HINT_MARKER_SPYGLASS, ObjectID.SAILING_CHARTING_HINT_MARKER_DUCK, ObjectID.SAILING_CHARTING_DRINK_CRATE));
+			GameMap read = game.map(wanted);
+			MapObjects places = read.objects();
+
+			List<String> docks = new ArrayList<>();
+			dockObjects.forEach((id, o) -> docks.add(row(id, o[0], o[1], game.hint(places, o[0]), game.hint(places, o[1]))));
+			write(out, "docks.tsv", "game dock id\tbuoy\tgangplank\tbuoy x, if the plugin can't find it\ty\tgangplank x\ty", docks);
 
 			List<Mermaid> mermaids = mermaids(npcs.entrySet().stream().filter(e -> e.getKey().startsWith("SAILING_CHARTING_MERMAID_GUIDE_")).map(Map.Entry::getValue).collect(Collectors.toSet()));
 			List<JsonObject> wiki = new ArrayList<>();
-			wiki("action=bucket&format=json&query=" + encode("bucket('seachart').select('id','description','level','type','sea','ocean','location','location2','hazard').limit(500).run()"))
+			wiki("action=bucket&format=json&query=" + encode("bucket('seachart').select('id','description','type','location','location2').limit(500).run()"))
 				.getAsJsonArray("bucket").forEach(e -> wiki.add(e.getAsJsonObject()));
 			wiki.sort(Comparator.comparingInt(r -> r.get("id").getAsInt()));
 			check(wiki.size() == tasks.size(), "the wiki has " + wiki.size() + " charts, the game " + tasks.size());
 
 			Map<Integer, int[]> map = wikiMap();
-			List<String[]> charts = new ArrayList<>();
-			List<String> guide = new ArrayList<>();
-			List<String> bottles = new ArrayList<>();
-			Map<String, Integer> groups = new LinkedHashMap<>();
+			List<String> charts = new ArrayList<>();
+			Map<Integer, GameTables.Row> seas = tables.table(SailingSea.ID);
 			for (JsonObject w : wiki)
 			{
 				int id = w.get("id").getAsInt();
-				Object[][] task = tasks.get(id);
+				GameTables.Row task = tasks.get(id);
+				check(task != null, "the game has no chart " + id);
 				String type = TYPES.get(w.get("type").getAsString());
-				int varbit = varbits.get("SAILING_CHARTING_GENERIC_BOARD_PORT_SARIM_COMPLETE") + id;
-				String flag = chartFlag.get(varbit);
+				String flag = chartFlag.get(firstFlag + id);
 				check(flag != null && flag.startsWith("SAILING_CHARTING_" + (type.equals("WEATHER") ? "WEATHER" : type)), id + " is " + type + " but its flag " + flag);
 				String text = w.get("description").getAsString();
 				String plain = plain(text);
-				String hint = (String) task[DBTableID.SailingChartingCore.COL_HINT][0];
+				String hint = task.text(SailingChartingCore.COL_HINT);
 				int[] at = point(w.get("location").getAsString());
 				int[] onMap = map.get(id);
 				if (onMap != null && Math.hypot(onMap[0] - at[0], onMap[1] - at[1]) > FAR)
@@ -144,104 +142,54 @@ public class UpdateData
 					System.out.println("chart " + id + " is at " + Arrays.toString(at) + " in the wiki's list but at " + Arrays.toString(onMap) + " on its map, using the map: " + hint);
 					at = onMap;
 				}
-				int[] then = w.has("location2") ? point(w.get("location2").getAsString()) : new int[]{-1, -1};
-				int level = w.get("level").getAsInt();
-				Object[] hz = task[DBTableID.SailingChartingCore.COL_HAZARD];
-				String hazard = hz == null ? "-" : HAZARD.get((String) hazardRows.get((Integer) hz[0])[DBTableID.SailingSeaHazard.COL_NAME][0]);
-				if (plain.contains("board another player's boat") && plain.contains("fetid waters"))
-				{
-					// the listed level is for a guest; an own boat needs an inoculation station
-					level = 40;
-					hazard = "FETID";
-				}
-				Object[] required = task[DBTableID.SailingChartingCore.COL_REQUIRED_DOCK];
-				Integer dock = WALK.get(id);
-				if (required != null)
-				{
-					dock = (Integer) dockRows.get((Integer) required[0])[DBTableID.SailingDock.COL_DOCK_ID][0];
-				}
-				int[] boat = dock == null ? at : gangplanks.get(dock);
-				if (hazard.equals("-"))
-				{
-					// the game doesn't always say so
-					hazard = HAZARDS.get(GameFiles.hazardAround(water, boat[0], boat[1]));
-					if (!hazard.equals("-"))
-					{
-						System.out.println("chart " + id + " has no hazard in the game's list, but the water around it is " + hazard);
-					}
-				}
-				String sea = w.get("sea").getAsString();
-				String ocean = w.get("ocean").getAsString();
-				String group = sea;
-				if (ocean.equals("Bonus charts") && !BONUS.containsKey(type))
-				{
-					ocean = wiki.stream().filter(o -> o.get("sea").getAsString().equals(sea)).map(o -> o.get("ocean").getAsString())
-						.filter(o -> !o.equals("Bonus charts")).findFirst().orElseThrow();
-				}
-				else if (ocean.equals("Bonus charts"))
-				{
-					ocean = "Miscellaneous";
-					group = BONUS.get(type);
-				}
-				groups.merge(ocean + "\t" + group, 1, Integer::sum);
-
-				int object = -1;
-				int npc = -1;
-				Mermaid mermaid = null;
+				String then = w.has("location2") ? place(point(w.get("location2").getAsString())) : NOWHERE;
+				// the listed level is for a guest; an own boat needs an inoculation station
+				String hazard = plain.contains("board another player's boat") && plain.contains("fetid waters") ? "FETID" : "-";
+				String place = place(at);
+				String ids = "-";
+				Object npc = "-";
+				String answer = "";
 				switch (type)
 				{
 					case "GENERIC":
-						object = objects.get(OBJECT.getOrDefault(id, flag));
-						break;
-					case "SPYGLASS":
-						object = ObjectID.SAILING_CHARTING_HINT_MARKER_SPYGLASS;
-						break;
-					case "CURRENT_DUCK":
-						object = ObjectID.SAILING_CHARTING_HINT_MARKER_DUCK;
+						place = places.find(oddities.get(id), null) != null ? NOWHERE : place;
 						break;
 					case "DRINK_CRATE":
-						object = ObjectID.SAILING_CHARTING_DRINK_CRATE;
 						String drink = flag.substring(CRATE.length());
-						String ids = items.entrySet().stream().filter(e -> e.getKey().equals(CRATE + drink) || e.getKey().startsWith(CRATE + drink + "_"))
+						ids = items.entrySet().stream().filter(e -> e.getKey().equals(CRATE + drink) || e.getKey().startsWith(CRATE + drink + "_"))
 							.map(Map.Entry::getValue).sorted().map(String::valueOf).collect(Collectors.joining(","));
 						check(!ids.isEmpty(), "no bottle for " + flag);
-						bottles.add(id + "\t" + ids);
 						break;
-					case "WEATHER":
-						npc = 15154;
-						break;
-					default:
+					case "MERMAID_GUIDE":
 						int[] spot = at;
-						mermaid = mermaids.stream().min(Comparator.comparingDouble(m -> Math.hypot(m.x - spot[0], m.y - spot[1]))).orElseThrow();
+						Mermaid mermaid = mermaids.stream().min(Comparator.comparingDouble(m -> Math.hypot(m.x - spot[0], m.y - spot[1]))).orElseThrow();
 						check(Math.hypot(mermaid.x - at[0], mermaid.y - at[1]) < 30, "no mermaid near " + id);
 						npc = mermaid.npc;
+						Matcher m = Pattern.compile("Answer to the riddle:[ ']*(.*?) *\\.?(?:''|<br|$)").matcher(text.replaceAll("\\s+", " "));
+						answer = m.find() ? plain(m.group(1)) : mermaid.answer;
+						answer = answer.substring(0, 1).toUpperCase() + answer.substring(1);
+						break;
+					default:
+						// the wiki's list has all there is to know about the others
 				}
-				int[] size = object < 0 ? new int[]{1, 1} : game.size(object, at[0], at[1]);
-				charts.add(row(id, title(flag), type, at[0], at[1], then[0], then[1], boat[0], boat[1], level, ocean, group, sea, hazard,
-					boatLimit(plain), varbit, object, npc, size[0], size[1]).split("\t"));
-
-				Matcher place = PLACE.get(type).matcher(hint);
-				check(place.find(), "no directions in " + hint);
-				String answer = "";
-				if (mermaid != null)
-				{
-					Matcher m = Pattern.compile("Answer to the riddle:[ ']*(.*?) *\\.?(?:''|<br|$)").matcher(text.replaceAll("\\s+", " "));
-					answer = m.find() ? plain(m.group(1)) : mermaid.answer;
-					answer = answer.substring(0, 1).toUpperCase() + answer.substring(1);
-				}
-				guide.add(row(id, place.group(1), answer));
+				charts.add(row(id, title(flag), oddities.containsKey(id) ? oddities.get(id) : "-", npc, place, then, boatLimit(plain), hazard,
+					WALK.containsKey(id) ? WALK.get(id) : "-", ids, answer));
 			}
-			write(out, "charts.tsv", "id\tname\ttype\tx\ty\tx2\ty2\tboatX\tboatY\tlevel\tocean\tgroup\tsea\thazard\tboat\tvarbit\tobject\tnpc\twidth\theight",
-				charts.stream().map(c -> String.join("\t", c)).collect(Collectors.toList()));
-			write(out, "guide.tsv", "chart\tplace\triddle answer", guide);
-			write(out, "bottles.tsv", "chart\titems", bottles);
-			seas(out, groups);
+			write(out, "charts.tsv", "id\tname\tobject\tnpc\tx, if the plugin can't find it\ty\tx2\ty2\tboat\thazard the game doesn't list\tdock the game doesn't list\tbottles\triddle answer", charts);
+			xp(out, seas.values());
 			creatures(out, npcs);
-			// the plugin reads this from the client, which its tests don't have
-			try (OutputStream o = new GZIPOutputStream(new FileOutputStream(new File(args[2], "water.bin.gz"))))
-			{
-				o.write(water.toBytes());
-			}
+			// the plugin reads these from the client, which its tests don't have
+			zip(new File(args[2], "water.bin.gz"), read.water().toBytes());
+			zip(new File(args[2], "tables.tsv.gz"), String.join("\n", tables.toLines()).getBytes(StandardCharsets.UTF_8));
+			zip(new File(args[2], "objects.tsv.gz"), String.join("\n", places.toLines()).getBytes(StandardCharsets.UTF_8));
+		}
+	}
+
+	private static void zip(File file, byte[] content) throws IOException
+	{
+		try (OutputStream o = new GZIPOutputStream(new FileOutputStream(file)))
+		{
+			o.write(content);
 		}
 	}
 
@@ -268,26 +216,31 @@ public class UpdateData
 		write(out, "creatures.tsv", "npc\tname\tkeel it takes to not be hurt\twhere they live", rows);
 	}
 
-	private static void seas(File out, Map<String, Integer> groups) throws Exception
+	/** Writes the XP for completing a sea. It only depends on the level of the sea, which the game does list. */
+	private static void xp(File out, Collection<GameTables.Row> seas) throws Exception
 	{
-		Map<String, String[]> bonus = new HashMap<>();
-		Matcher m = Pattern.compile("\\|(?:\\[\\[([^\\]|]+)\\]\\]|Bonus \\[\\[[^|]+\\|(\\w+)\\]\\])\\n\\|(\\d+)\\n\\|([\\d,]+)").matcher(page("Sea charting/By oceans"));
+		Map<String, Integer> bonus = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+		Matcher m = Pattern.compile("\\|(?:\\[\\[([^\\]|]+)\\]\\]|Bonus \\[\\[[^|]+\\|(\\w+)\\]\\])\\n\\|\\d+\\n\\|([\\d,]+)").matcher(page("Sea charting/By oceans"));
 		while (m.find())
 		{
-			bonus.put(m.group(1) != null ? m.group(1) : "Bonus " + m.group(2).toLowerCase(), new String[]{m.group(3), m.group(4).replace(",", "")});
+			bonus.put(m.group(1) != null ? m.group(1) : "Bonus " + m.group(2), Integer.valueOf(m.group(3).replace(",", "")));
 		}
-		List<String> rows = new ArrayList<>();
-		groups.forEach((g, n) ->
+		Map<Integer, Integer> levels = new TreeMap<>();
+		for (GameTables.Row sea : seas)
 		{
-			String[] b = bonus.get(g.split("\t")[1]);
-			check(b != null, "no XP for " + g);
-			if (!b[0].equals(n.toString()))
+			String name = sea.text(SailingSea.COL_NAME);
+			Integer xp = bonus.get(name);
+			if (sea.number(SailingSea.COL_OCEAN) >= 0 && xp == null)
 			{
-				System.out.println(g.replace('\t', '/') + " has " + n + " charts, the wiki's XP table says " + b[0]);
+				System.out.println("no XP for " + name + ", so it has no charts");
 			}
-			rows.add(g + "\t" + b[1]);
-		});
-		write(out, "seas.tsv", "ocean\tgroup\tcompletion xp", rows);
+			else if (xp != null)
+			{
+				Integer other = levels.put(Math.max(sea.number(SailingSea.COL_REQUIRED_LEVEL), sea.number(SailingSea.COL_XP_LEVEL)), xp);
+				check(other == null || other.equals(xp), name + " gives " + xp + " XP, another sea of that level " + other);
+			}
+		}
+		write(out, "xp.tsv", "level of a sea\txp for completing it", levels.entrySet().stream().map(e -> row(e.getKey(), e.getValue())).collect(Collectors.toList()));
 	}
 
 	/** Where the wiki's interactive map puts the charts. */
@@ -395,6 +348,11 @@ public class UpdateData
 			}
 		}
 		return all;
+	}
+
+	private static String place(int[] at)
+	{
+		return row(at[0], at[1]);
 	}
 
 	private static int[] point(String s)

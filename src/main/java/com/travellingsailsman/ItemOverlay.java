@@ -7,24 +7,21 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import javax.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.WidgetItem;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.WidgetItemOverlay;
 
 /** Highlights what to click in the inventory once you are at the stop. */
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 class ItemOverlay extends WidgetItemOverlay
 {
 	private final TravellingSailsmanPlugin plugin;
 	private final TravellingSailsmanConfig config;
 	private final ItemManager items;
 
-	@Inject
-	ItemOverlay(TravellingSailsmanPlugin plugin, TravellingSailsmanConfig config, ItemManager items)
 	{
-		this.plugin = plugin;
-		this.config = config;
-		this.items = items;
 		showOnInterfaces(InterfaceID.INVENTORY);
 	}
 

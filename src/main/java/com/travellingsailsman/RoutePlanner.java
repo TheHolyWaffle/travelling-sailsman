@@ -91,11 +91,6 @@ class RoutePlanner
 			{
 				points.add(c.getSecond());
 			}
-			Drink d = c.getDrink();
-			if (d != null && d.movesBoat())
-			{
-				points.add(new WorldPoint(d.getPortX(), d.getPortY(), 0));
-			}
 		}
 		docks = data.getDocks();
 		docks.values().forEach(d -> points.add(d.getMooring()));
@@ -193,7 +188,7 @@ class RoutePlanner
 			return Map.of();
 		}
 		fill(IntStream.concat(IntStream.of(map.nearest(start)), IntStream.concat(p.getSpares().stream().map(Boat::getPort).filter(docks::containsKey).mapToInt(Integer::intValue),
-			Shipwright.open(p).stream().mapToInt(Shipwright::getDock)).map(d -> map.nearest(docks.get(d).getMooring()))), p.getUnsafe(), cancelled);
+			Shipwright.open(p, docks).stream().mapToInt(Shipwright::getDock)).map(d -> map.nearest(docks.get(d).getMooring()))), p.getUnsafe(), cancelled);
 		List<List<Boat>> choices = new ArrayList<>();
 		for (Stop s : small)
 		{
@@ -275,7 +270,7 @@ class RoutePlanner
 		{
 			swaps.add(new Swap(docks.get(boat.getPort()), boat, p.getSlot(), null, false));
 		}
-		Shipwright.open(p).stream().filter(w -> w.getDock() != boat.getPort())
+		Shipwright.open(p, docks).stream().filter(w -> w.getDock() != boat.getPort())
 			.forEach(w -> swaps.add(new Swap(docks.get(w.getDock()), boat, p.getSlot(), boat.getPort() == Boat.BOTTLED ? null : w, false)));
 		return swaps;
 	}
@@ -590,6 +585,31 @@ class RoutePlanner
 		return (long) perStop * stops / (improve ? IMPROVE : 1);
 	}
 
+	/** The same numbers as from a {@link Random}, for one thread: making it safe for more takes longer than the numbers themselves. */
+	private static final class FastRandom extends Random
+	{
+		private long state;
+
+		FastRandom(long seed)
+		{
+			super(seed);
+		}
+
+		/** Also called by the constructor of {@link Random}. */
+		@Override
+		public void setSeed(long seed)
+		{
+			state = (seed ^ 0x5DEECE66DL) & (1L << 48) - 1;
+		}
+
+		@Override
+		protected int next(int bits)
+		{
+			state = state * 0x5DEECE66DL + 0xBL & (1L << 48) - 1;
+			return (int) (state >>> 48 - bits);
+		}
+	}
+
 	/** Keeps track of how far a plan is, in search steps. */
 	@RequiredArgsConstructor
 	private static final class Work
@@ -621,12 +641,14 @@ class RoutePlanner
 	private final class Search
 	{
 		private static final int NEIGHBOURS = 12;
+		private static final double NOT_DRAWN = -1;
 		/** Walking a tile takes about as long as sailing this many. */
 		private static final float WALK = 1.5f;
 		private final List<Stop> stops;
 		private final int n;
 		private final float[] first;
-		private final float[][] cost;
+		/** From one stop to another, at from * n + to. One array is faster to look up in than one for each stop. */
+		private final float[] cost;
 		private final boolean jumpsLast;
 		private final boolean carry;
 		private final boolean anyRules;
@@ -649,7 +671,9 @@ class RoutePlanner
 			n = stops.size();
 			int[] in = stops.stream().mapToInt(s -> index(s.getTarget())).toArray();
 			first = new float[n];
-			cost = new float[n][n];
+			cost = new float[n * n];
+			// the same by where they go to, which is faster for finding what is passed
+			float[][] to = new float[n][n];
 			last = new float[n];
 			boolean rules = false;
 			for (int i = 0; i < n; i++)
@@ -659,23 +683,39 @@ class RoutePlanner
 				float[] row = distances.get(map.nearest(stops.get(i).getEnd()));
 				for (int j = 0; j < n; j++)
 				{
-					cost[i][j] = row[in[j]] + walk(stops.get(i), stops.get(j));
+					to[j][i] = cost[i * n + j] = row[in[j]] + walk(stops.get(i), stops.get(j));
 				}
 				rules |= stops.get(i).isJump() || stops.get(i).getKind() == Stop.Kind.COLLECT || stops.get(i).getKind() == Stop.Kind.READING || stops.get(i).getKind() == Stop.Kind.RETURN;
 			}
 			anyRules = rules;
 			// the steps of a weather chart, teleports and other boats have their own reasons to wait
 			skippable = IntStream.range(0, n).filter(i -> !stops.get(i).isJump() && (stops.get(i).getKind() == Stop.Kind.CHART || stops.get(i).getKind() == Stop.Kind.DUCK)).toArray();
-			passedFirst = passed(first);
+			passedFirst = passed(-1, first, to);
 			passed = new int[n][][];
-			parallel(n, i -> passed[i] = passed(cost[i]), () -> false);
+			parallel(n, i -> passed[i] = passed(i, Arrays.copyOfRange(cost, i * n, (i + 1) * n), to), () -> false);
 		}
 
-		/** @param from the distance to each stop from one place, where the legs start */
-		private int[][] passed(float[] from)
+		/**
+		 * @param stop where the legs start, or -1 when that isn't a stop
+		 * @param from the costs from there to each stop
+		 * @param to   the costs to each stop, from all others
+		 */
+		private int[][] passed(int stop, float[] from, float[][] to)
 		{
 			int[][] out = new int[n][];
-			Arrays.setAll(out, j -> Arrays.stream(skippable).filter(c -> c != j && from != cost[c] && from[c] + cost[c][j] - from[j] <= PASSING).toArray());
+			int[] found = new int[skippable.length];
+			for (int j = 0; j < n; j++)
+			{
+				int count = 0;
+				for (int c : skippable)
+				{
+					if (c != j && c != stop && from[c] + to[j][c] - from[j] <= PASSING)
+					{
+						found[count++] = c;
+					}
+				}
+				out[j] = Arrays.copyOf(found, count);
+			}
 			return out;
 		}
 
@@ -760,7 +800,7 @@ class RoutePlanner
 					}
 					Stop s = stops.get(i);
 					Stop previous = k == 0 ? null : stops.get(order[k - 1]);
-					double c = k == 0 ? first[i] : cost[order[k - 1]][i];
+					double c = k == 0 ? first[i] : cost[order[k - 1] * n + i];
 					boolean continues = previous != null && sameChart(previous, s);
 					boolean inProgress = s.getKind() == Stop.Kind.READING || s.getKind() == Stop.Kind.RETURN;
 					if (continues || k == 0 && inProgress)
@@ -789,7 +829,7 @@ class RoutePlanner
 
 		private int[] anneal(int[] initial, int[][] near, double hot, long steps, BooleanSupplier cancelled, Work work)
 		{
-			Random random = new Random(n);
+			Random random = new FastRandom(n);
 			int[] current = initial.clone();
 			int[] next = initial.clone();
 			int[] best = initial.clone();
@@ -873,13 +913,25 @@ class RoutePlanner
 					copy(current, next, lo, hi);
 					continue;
 				}
-				// only needed to see what is passed
-				for (int i = lo; i <= hi && passing > 0; i++)
+				// what the new order passes can only make it worse, so most of them can be turned down without looking at that
+				double sailing = sailing(next, lo, hi);
+				double now = cost(current, position, lo, hi);
+				double change = sailing - now;
+				// only drawn for worse orders, as one more or less would change all that come after it
+				double luck = change > 0 ? random.nextDouble() : NOT_DRAWN;
+				boolean better = accept(change, luck, temperature);
+				boolean looked = better && passing > 0;
+				if (looked)
 				{
-					nextPosition[next[i]] = i;
+					for (int i = lo; i <= hi; i++)
+					{
+						nextPosition[next[i]] = i;
+					}
+					change = withPassed(sailing, next, nextPosition, lo, hi) - now;
+					luck = change > 0 && luck == NOT_DRAWN ? random.nextDouble() : luck;
+					better = accept(change, luck, temperature);
 				}
-				double change = cost(next, nextPosition, lo, hi) - cost(current, position, lo, hi);
-				if ((change <= 0 || random.nextDouble() < Math.exp(-change / temperature)) && valid(next))
+				if (better && valid(next))
 				{
 					copy(next, current, lo, hi);
 					for (int i = lo; i <= hi; i++)
@@ -896,13 +948,22 @@ class RoutePlanner
 				else
 				{
 					copy(current, next, lo, hi);
-					for (int i = lo; i <= hi && passing > 0; i++)
+					if (looked)
 					{
-						nextPosition[current[i]] = i;
+						for (int i = lo; i <= hi; i++)
+						{
+							nextPosition[current[i]] = i;
+						}
 					}
 				}
 			}
 			return best;
+		}
+
+		/** Better orders always, and worse ones with some luck. */
+		private boolean accept(double change, double luck, double temperature)
+		{
+			return luck == NOT_DRAWN || luck < Math.exp(-change / temperature);
 		}
 
 		/** Where each stop is in the order. */
@@ -931,7 +992,7 @@ class RoutePlanner
 			{
 				int k = i;
 				near[i] = java.util.stream.IntStream.range(0, n).filter(j -> j != k).boxed()
-					.sorted(java.util.Comparator.comparingDouble(j -> Math.min(cost[k][j], cost[j][k])))
+					.sorted(java.util.Comparator.comparingDouble(j -> Math.min(cost[k * n + j], cost[j * n + k])))
 					.limit(NEIGHBOURS).mapToInt(Integer::intValue).toArray();
 			}
 			return near;
@@ -940,19 +1001,37 @@ class RoutePlanner
 		/** Cost of all legs touching positions lo to hi. Shuffling those stops changes nothing for the other legs. */
 		private double cost(int[] order, int[] position, int lo, int hi)
 		{
+			return withPassed(sailing(order, lo, hi), order, position, lo, hi);
+		}
+
+		/** Like {@link #cost}, without what those legs pass. */
+		private double sailing(int[] order, int lo, int hi)
+		{
 			double c = (lo == 0 ? first[order[0]] : 0) + (hi == n - 1 ? last[order[hi]] : 0);
 			int until = Math.min(hi + 1, n - 1);
-			for (int i = Math.max(1, lo); i <= until; i++)
+			for (int i = Math.max(1, lo), before = order[i - 1]; i <= until; i++)
 			{
-				c += cost[order[i - 1]][order[i]];
+				int now = order[i];
+				c += cost[before * n + now];
+				before = now;
 			}
-			if (passing > 0)
+			return c;
+		}
+
+		/** Adds what the legs touching positions lo to hi pass to what it costs to sail them. */
+		private double withPassed(double sailing, int[] order, int[] position, int lo, int hi)
+		{
+			if (passing == 0)
 			{
-				c += lo == 0 ? left(passedFirst[order[0]], position, 0) : 0;
-				for (int i = Math.max(1, lo); i <= until; i++)
-				{
-					c += left(passed[order[i - 1]][order[i]], position, i);
-				}
+				return sailing;
+			}
+			double c = sailing + (lo == 0 ? left(passedFirst[order[0]], position, 0) : 0);
+			int until = Math.min(hi + 1, n - 1);
+			for (int i = Math.max(1, lo), before = order[i - 1]; i <= until; i++)
+			{
+				int now = order[i];
+				c += left(passed[before][now], position, i);
+				before = now;
 			}
 			return c;
 		}

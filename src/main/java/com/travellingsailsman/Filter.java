@@ -5,7 +5,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import lombok.Builder;
-import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import net.runelite.api.Quest;
 
@@ -14,34 +13,23 @@ import net.runelite.api.Quest;
 @Builder
 class Filter
 {
-	@RequiredArgsConstructor
 	enum Reason
 	{
-		DONE("already charted"),
-		REGION("outside your regions"),
-		TYPE("chart type turned off"),
-		SKIPPED("not ticked"),
-		LEVEL("need a higher Sailing level"),
-		QUEST("need a quest"),
-		GEAR("in water your boat can't handle"),
-		BOAT("need a smaller boat"),
-		DRINK("drinks you turned off");
-
-		final String label;
+		DONE, REGION, TYPE, SKIPPED, LEVEL, QUEST,
+		/** It is in water the boat can't handle. */
+		GEAR,
+		/** It takes a smaller boat. */
+		BOAT,
+		DRINK
 	}
 
-	/** Region keys, see {@link #region(Chart)}. */
+	/** Groups of charts, see {@link Chart#getGroup}. */
 	Set<String> excludedRegions;
 	Set<ChartType> types;
 	Set<Integer> skipped;
 	int boost;
 	DrinkPolicy drinks;
 	boolean harmfulDrinks;
-
-	static String region(Chart c)
-	{
-		return c.getGroup();
-	}
 
 	/** Charts on foot are on the Great Conch, except for the one in the Pandemonium's cave. */
 	private static boolean needsConch(Chart c)
@@ -56,7 +44,7 @@ class Filter
 		{
 			return Reason.DONE;
 		}
-		if (excludedRegions.contains(region(c)))
+		if (excludedRegions.contains(c.getGroup()))
 		{
 			return Reason.REGION;
 		}
@@ -96,7 +84,7 @@ class Filter
 		{
 			return null;
 		}
-		if (c.getHazard() != null && (p.getUnsafe() & c.getHazard().bit()) != 0)
+		if (!c.isSafe(p.getUnsafe()))
 		{
 			return Reason.GEAR;
 		}
@@ -156,9 +144,9 @@ class Filter
 		{
 			return needs;
 		}
-		if (p.isGearKnown() && c.getHazard() != null && (p.getUnsafe() & c.getHazard().bit()) != 0)
+		if (p.isGearKnown() && !c.isSafe(p.getUnsafe()))
 		{
-			needs.add(c.getHazard().getGear() + " on your boat");
+			needs.add(c.getUpgrade().getName() + " on your boat");
 		}
 		if (p.isTooBig(c))
 		{

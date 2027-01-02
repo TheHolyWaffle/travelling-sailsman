@@ -1,4 +1,6 @@
 import com.travellingsailsman.GameMap;
+import com.travellingsailsman.GameTables;
+import com.travellingsailsman.MapObjects;
 import com.travellingsailsman.Water;
 import java.io.File;
 import java.io.IOException;
@@ -11,13 +13,15 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 import net.runelite.api.IndexDataBase;
 import net.runelite.cache.ConfigType;
 import net.runelite.cache.IndexType;
-import net.runelite.cache.ObjectManager;
 import net.runelite.cache.definitions.DBRowDefinition;
-import net.runelite.cache.definitions.ObjectDefinition;
 import net.runelite.cache.definitions.loaders.DBRowLoader;
+import net.runelite.cache.definitions.loaders.DBTableLoader;
 import net.runelite.cache.fs.Archive;
 import net.runelite.cache.fs.ArchiveFiles;
 import net.runelite.cache.fs.FSFile;
@@ -31,16 +35,11 @@ import net.runelite.cache.region.RegionLoader;
 /** Reads the game's files, from a copy so that a running client isn't disturbed. */
 class GameFiles implements AutoCloseable
 {
-	/** How close a boat should be able to get to a chart, in tiles. Most can be charted from a little further. */
-	private static final int CHART_FROM = 8;
-	/** An object this close to where a chart is listed is that chart, in tiles. */
-	private static final int NEARBY = 10;
 	/** Caves are mapped north of the surface; the ones with a dock end here. */
 	private static final int CAVES = 8960;
 
 	private final Path copy = Files.createTempDirectory("osrs-cache");
 	private final Store store;
-	private final ObjectManager objects;
 	private final List<Region> regions = new ArrayList<>();
 
 	GameFiles(File cache) throws IOException
@@ -54,8 +53,6 @@ class GameFiles implements AutoCloseable
 		}
 		store = new Store(copy.toFile());
 		store.load();
-		objects = new ObjectManager(store);
-		objects.load();
 		RegionLoader loader = new RegionLoader(store, r -> null);
 		for (int x = Water.X0 >> 6; x < Water.X1 >> 6; x++)
 		{
@@ -70,19 +67,41 @@ class GameFiles implements AutoCloseable
 		}
 	}
 
-	/** Rows of a game table, by row id. */
-	Map<Integer, Object[][]> rows(int table) throws IOException
+	/** The tables the way the plugin reads them. */
+	GameTables tables() throws IOException
 	{
-		Map<Integer, Object[][]> rows = new HashMap<>();
+		Map<Integer, Object[]> defaults = new HashMap<>();
+		for (FSFile f : config(ConfigType.DBTABLE))
+		{
+			defaults.put(f.getFileId(), new DBTableLoader().load(f.getFileId(), f.getContents()).getDefaultColumnValues());
+		}
+		Map<Integer, DBRowDefinition> rows = new TreeMap<>();
 		for (FSFile f : config(ConfigType.DBROW))
 		{
 			DBRowDefinition d = new DBRowLoader().load(f.getFileId(), f.getContents());
-			if (d.getTableId() == table)
-			{
-				rows.put(d.getId(), d.getColumnValues());
-			}
+			rows.put(d.getId(), d);
 		}
-		return rows;
+		return new GameTables(new GameTables.Source()
+		{
+			@Override
+			public List<Integer> rows(int table)
+			{
+				return rows.values().stream().filter(r -> r.getTableId() == table).map(DBRowDefinition::getId).collect(Collectors.toList());
+			}
+
+			@Override
+			public Object[] values(int row, int column)
+			{
+				DBRowDefinition r = rows.get(row);
+				Object[] own = value(r.getColumnValues(), column);
+				return own != null ? own : value(defaults.get(r.getTableId()), column);
+			}
+		});
+	}
+
+	private static Object[] value(Object[] columns, int column)
+	{
+		return columns == null || column >= columns.length ? null : (Object[]) columns[column];
 	}
 
 	private Collection<FSFile> config(ConfigType type) throws IOException
@@ -91,61 +110,32 @@ class GameFiles implements AutoCloseable
 		return archive.getFiles(store.getStorage().loadArchive(archive)).getFiles();
 	}
 
-	/** Where an object stands, or null. */
-	int[] find(int object)
+	/** Where an object stands when the plugin can't find it by itself, because it isn't on the surface or there are several. */
+	String hint(MapObjects places, int object)
 	{
+		if (places.find(object, null) != null)
+		{
+			return UpdateData.NOWHERE;
+		}
 		for (Region r : regions)
 		{
 			for (Location l : r.getLocations())
 			{
 				if (l.getId() == object)
 				{
-					ObjectDefinition o = objects.getObject(object);
-					return new int[]{l.getPosition().getX() + o.getSizeX() / 2, l.getPosition().getY() + o.getSizeY() / 2};
+					return l.getPosition().getX() + "\t" + l.getPosition().getY();
 				}
 			}
 		}
-		return null;
+		throw new IllegalStateException("object " + object + " is not on the map");
 	}
 
-	/** How many tiles wide and high an object is at this place, the way it is turned there. */
-	int[] size(int object, int x, int y)
+	/** The map the way the plugin reads it. */
+	GameMap map(Set<Integer> wanted)
 	{
-		ObjectDefinition o = objects.getObject(object);
-		int[] size = {o.getSizeX(), o.getSizeY()};
-		// most are square, and some of those only appear while playing
-		if (size[0] == size[1])
-		{
-			return size;
-		}
-		double closest = NEARBY;
-		for (Region r : regions)
-		{
-			for (Location l : r.getLocations())
-			{
-				double d = l.getId() == object ? Math.hypot(l.getPosition().getX() - x, l.getPosition().getY() - y) : NEARBY;
-				if (d < closest)
-				{
-					closest = d;
-					size = size(o, l);
-				}
-			}
-		}
-		UpdateData.check(closest < NEARBY, "object " + object + " is not on the map near " + x + ", " + y);
-		return size;
-	}
-
-	private static int[] size(ObjectDefinition o, Location at)
-	{
-		return (at.getOrientation() & 1) == 1 ? new int[]{o.getSizeY(), o.getSizeX()} : new int[]{o.getSizeX(), o.getSizeY()};
-	}
-
-	/** The water the way the plugin reads it. */
-	Water water()
-	{
-		GameMap map = new GameMap(index(IndexType.CONFIGS), index(IndexType.MAPS));
+		GameMap map = new GameMap(index(IndexType.CONFIGS), index(IndexType.MAPS), wanted);
 		UpdateData.check(map.read(Long.MAX_VALUE), "some of the map is missing");
-		return map.water();
+		return map;
 	}
 
 	/** The files the way the client hands them to the plugin. */
@@ -190,31 +180,6 @@ class GameFiles implements AutoCloseable
 				return f == null ? null : f.getContents();
 			}
 		};
-	}
-
-	/** The hazard of the water at this place, as its index in {@link UpdateData#HAZARDS}; 0 when there is calm water close enough to chart from. */
-	static int hazardAround(Water sea, int x, int y)
-	{
-		int hazard = 0;
-		double least = Double.MAX_VALUE;
-		for (int dx = -CHART_FROM; dx <= CHART_FROM; dx++)
-		{
-			for (int dy = -CHART_FROM; dy <= CHART_FROM; dy++)
-			{
-				int water = sea.kind(x + dx, y + dy);
-				double d = Math.hypot(dx, dy);
-				if (water == 1 && d <= CHART_FROM)
-				{
-					return 0;
-				}
-				if (water > 1 && d < least)
-				{
-					least = d;
-					hazard = water - 1;
-				}
-			}
-		}
-		return hazard;
 	}
 
 	@Override

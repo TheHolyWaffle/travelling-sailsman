@@ -2,6 +2,7 @@ package com.travellingsailsman;
 
 import com.google.common.primitives.Ints;
 import java.awt.geom.Point2D;
+import lombok.Getter;
 import net.runelite.api.Client;
 import net.runelite.api.Constants;
 import net.runelite.api.Perspective;
@@ -12,7 +13,7 @@ import net.runelite.api.coords.LocalPoint;
 final class GameView
 {
 	/** Nothing closer to the camera than this is drawn. */
-	private static final int NEAR = 50;
+	static final int NEAR = 50;
 
 	private GameView()
 	{
@@ -61,7 +62,8 @@ final class GameView
 		return project(client, p.getX(), p.getY(), height(client, top, p) - up);
 	}
 
-	private static int height(Client client, WorldView top, LocalPoint p)
+	/** How high the ground or the sea is; less is higher. */
+	static int height(Client client, WorldView top, LocalPoint p)
 	{
 		// the height is only known inside the normal area, and the sea is level
 		LocalPoint known = new LocalPoint(Ints.constrainToRange(p.getX(), 0, top.getSizeX() * Perspective.LOCAL_TILE_SIZE - 1),
@@ -69,20 +71,69 @@ final class GameView
 		return Perspective.getTileHeight(client, known, top.getPlane());
 	}
 
-	/** Like {@link Perspective#localToCanvas}, but that rounds to whole pixels, which puts bends in a line that is straight. */
 	private static Point2D project(Client client, double x, double y, double z)
 	{
-		boolean gpu = client.isGpu();
-		double pitch = gpu ? client.getCameraFpPitch() : client.getCameraPitch() * Perspective.UNIT14;
-		double yaw = gpu ? client.getCameraFpYaw() : client.getCameraYaw() * Perspective.UNIT14;
-		double dx = x - (gpu ? client.getCameraFpX() : client.getCameraX());
-		double dy = y - (gpu ? client.getCameraFpY() : client.getCameraY());
-		double dz = z - (gpu ? client.getCameraFpZ() : client.getCameraZ());
-		double right = dx * Math.cos(yaw) + dy * Math.sin(yaw);
-		double ahead = dy * Math.cos(yaw) - dx * Math.sin(yaw);
-		double down = dz * Math.cos(pitch) - ahead * Math.sin(pitch);
-		double depth = ahead * Math.cos(pitch) + dz * Math.sin(pitch);
-		return depth < NEAR ? null : new Point2D.Double(client.getViewportXOffset() + client.getViewportWidth() / 2.0 + right * client.getScale() / depth,
-			client.getViewportYOffset() + client.getViewportHeight() / 2.0 + down * client.getScale() / depth);
+		double[] at = new double[2];
+		return new Camera(client).project(x, y, z, at) ? new Point2D.Double(client.getViewportXOffset() + at[0], client.getViewportYOffset() + at[1]) : null;
+	}
+
+	/** Where the camera is during one frame. */
+	static final class Camera
+	{
+		@Getter
+		private final double x;
+		@Getter
+		private final double y;
+		private final double z;
+		private final double pitchSin;
+		private final double pitchCos;
+		private final double yawSin;
+		private final double yawCos;
+		private final double middleX;
+		private final double middleY;
+		private final double scale;
+
+		Camera(Client client)
+		{
+			boolean gpu = client.isGpu();
+			double pitch = gpu ? client.getCameraFpPitch() : client.getCameraPitch() * Perspective.UNIT14;
+			double yaw = gpu ? client.getCameraFpYaw() : client.getCameraYaw() * Perspective.UNIT14;
+			x = gpu ? client.getCameraFpX() : client.getCameraX();
+			y = gpu ? client.getCameraFpY() : client.getCameraY();
+			z = gpu ? client.getCameraFpZ() : client.getCameraZ();
+			pitchSin = Math.sin(pitch);
+			pitchCos = Math.cos(pitch);
+			yawSin = Math.sin(yaw);
+			yawCos = Math.cos(yaw);
+			middleX = client.getViewportWidth() / 2.0;
+			middleY = client.getViewportHeight() / 2.0;
+			scale = client.getScale();
+		}
+
+		/**
+		 * Like {@link Perspective#localToCanvas}, but that rounds to whole pixels, which puts bends in a line that is straight.
+		 *
+		 * @param at gets where it is in the game view
+		 * @return false when it is behind the camera
+		 */
+		boolean project(double px, double py, double pz, double[] at)
+		{
+			double dx = px - x;
+			double dy = py - y;
+			double dz = pz - z;
+			double right = dx * yawCos + dy * yawSin;
+			double ahead = dy * yawCos - dx * yawSin;
+			double down = dz * pitchCos - ahead * pitchSin;
+			double depth = depth(px, py, pz);
+			at[0] = middleX + right * scale / depth;
+			at[1] = middleY + down * scale / depth;
+			return depth >= NEAR;
+		}
+
+		/** How far in front of the camera this is. */
+		double depth(double px, double py, double pz)
+		{
+			return ((py - y) * yawCos - (px - x) * yawSin) * pitchCos + (pz - z) * pitchSin;
+		}
 	}
 }

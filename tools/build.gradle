@@ -15,10 +15,10 @@ repositories {
 	mavenCentral()
 }
 
-// the plugin reads the map the same way
+// the plugin reads the game's files the same way
 sourceSets.main.java {
 	srcDir '../src/main/java'
-	include '*.java', 'com/travellingsailsman/GameMap.java', 'com/travellingsailsman/Water.java'
+	include '*.java', 'com/travellingsailsman/GameMap.java', 'com/travellingsailsman/GameTables.java', 'com/travellingsailsman/MapObjects.java', 'com/travellingsailsman/Water.java'
 }
 
 dependencies {

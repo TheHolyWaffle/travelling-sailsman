@@ -42,11 +42,19 @@ public class GameMap
 	private final BitSet pools = new BitSet(tiles.length);
 	/** The regions still to read. */
 	private final BitSet left = new BitSet();
+	private final MapObjects found = new MapObjects();
+	private final Set<Integer> wanted;
 
-	public GameMap(IndexDataBase config, IndexDataBase maps)
+	/** @param wanted the objects to remember the places of */
+	public GameMap(IndexDataBase config, IndexDataBase maps, Set<Integer> wanted)
 	{
 		this.config = config;
 		this.maps = maps;
+		this.wanted = wanted;
+		for (int id : wanted)
+		{
+			found.size(id, width(id, 0), height(id, 0));
+		}
 		for (int id : config.getFileIds(OVERLAYS))
 		{
 			kinds[id] = kind(config.loadData(OVERLAYS, id));
@@ -106,6 +114,12 @@ public class GameMap
 		return water;
 	}
 
+	/** The places of the wanted objects, once everything has been read. */
+	public MapObjects objects()
+	{
+		return found;
+	}
+
 	private void read(int baseX, int baseY, ByteBuffer ground, ByteBuffer things)
 	{
 		boolean[] bridge = new boolean[REGION_SIZE * REGION_SIZE];
@@ -146,6 +160,8 @@ public class GameMap
 		for (int skip = bigSmart(things); skip != 0; skip = bigSmart(things))
 		{
 			id += skip;
+			boolean remember = wanted.contains(id);
+			boolean pool = POOLS.contains(id);
 			int at = 0;
 			for (int next = smart(things); next != 0; next = smart(things))
 			{
@@ -154,33 +170,43 @@ public class GameMap
 				int t = at & 0xFFF;
 				if (at >> 12 == (bridge[t] ? 1 : 0))
 				{
-					place(id, how >> 2, how & 1, baseX + t / REGION_SIZE, baseY + t % REGION_SIZE);
+					int x = baseX + t / REGION_SIZE;
+					int y = baseY + t % REGION_SIZE;
+					int turned = how & 1;
+					if (remember)
+					{
+						found.add(id, x, y, width(id, turned), height(id, turned));
+					}
+					place(id, pool, how >> 2, turned, x, y);
 				}
 			}
 		}
 	}
 
-	private void place(int id, int shape, int turned, int x, int y)
+	private int width(int id, int turned)
+	{
+		return object(id) >> (turned == 0 ? 8 : 0) & 0xFF;
+	}
+
+	private int height(int id, int turned)
+	{
+		return width(id, 1 - turned);
+	}
+
+	private void place(int id, boolean pool, int shape, int turned, int x, int y)
 	{
 		// not what hangs on a wall, and no roofs
 		if (shape >= 4 && shape <= 8 || shape > 11 && shape != 22)
 		{
 			return;
 		}
-		if (objects[id] == 0)
-		{
-			objects[id] = object(config.loadData(OBJECTS, id));
-		}
-		int solid = objects[id] >> 16;
-		boolean pool = POOLS.contains(id);
+		int solid = object(id) >> 16;
 		if (!pool && (solid == NO || shape == 22 && solid != FLOOR))
 		{
 			return;
 		}
-		int a = objects[id] >> 8 & 0xFF;
-		int b = objects[id] & 0xFF;
-		int width = shape < 9 ? 1 : turned == 0 ? a : b;
-		int height = shape < 9 ? 1 : turned == 0 ? b : a;
+		int width = shape < 9 ? 1 : width(id, turned);
+		int height = shape < 9 ? 1 : height(id, turned);
 		for (int i = x; i < x + width; i++)
 		{
 			for (int j = y; j < y + height; j++)
@@ -191,6 +217,16 @@ public class GameMap
 				}
 			}
 		}
+	}
+
+	/** See {@link #objects}. */
+	private int object(int id)
+	{
+		if (objects[id] == 0)
+		{
+			objects[id] = object(config.loadData(OBJECTS, id));
+		}
+		return objects[id];
 	}
 
 	/** Which kind of water this ground is: textured, and blue on the minimap or greenish when fetid. */

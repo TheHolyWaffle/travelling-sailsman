@@ -190,6 +190,20 @@ public interface TravellingSailsmanConfig extends Config
 		return CourseStyle.SOLID;
 	}
 
+	@ConfigItem(keyName = "courseBehind", name = "Course behind things", section = sceneSection, position = 0,
+		description = "Hide the parts of the course that are behind something, such as boats, creatures, rocks and land.<br>Can lower your frame rate a little.")
+	default boolean courseBehind()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "courseMinimap", name = "Course on minimap", section = sceneSection, position = 0,
+		description = "Draw the line to sail on the minimap, also when Show course is off")
+	default boolean courseMinimap()
+	{
+		return true;
+	}
+
 	@ConfigItem(keyName = "highlight", name = "Highlight charts", section = sceneSection, position = 0,
 		description = "Outline the objects and NPCs on your route, the gangplank when you have to leave your boat,<br>and the dialogue choice that starts a chart")
 	default boolean highlight()

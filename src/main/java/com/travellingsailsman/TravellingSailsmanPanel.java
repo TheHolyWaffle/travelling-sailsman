@@ -3,11 +3,13 @@ package com.travellingsailsman;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Image;
+import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -50,9 +52,10 @@ class TravellingSailsmanPanel extends PluginPanel
 	private static final int STOP_WIDTH = WIDTH - 72;
 	private static final int INDENT = 14;
 	private static final String DONE = "All charted";
+	private static final String DONE_HERE = "All charted, except charts that this version doesn't know";
 	private static final Color GOLD = new Color(0xFFD21F);
 
-	private final ChartData data;
+	private ChartData data;
 	private final PanelActions actions;
 	private final IntFunction<BufferedImage> icons;
 
@@ -82,13 +85,25 @@ class TravellingSailsmanPanel extends PluginPanel
 	private final Map<Mark, Icon> marks = new EnumMap<>(Mark.class);
 	private final Map<JComponent, String> tooltips = new HashMap<>();
 
-	TravellingSailsmanPanel(ChartData data, PanelActions actions, IntFunction<BufferedImage> icons)
+	TravellingSailsmanPanel(PanelActions actions, IntFunction<BufferedImage> icons)
 	{
-		this.data = data;
 		this.actions = actions;
 		this.icons = icons;
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+		plan.setFont(FontManager.getRunescapeBoldFont());
+		plan.addActionListener(e -> actions.plan());
+		stop.addActionListener(e -> actions.stop());
+		ready.setForeground(Color.WHITE);
+		show(ChartData.NONE);
+	}
+
+	/** Starts over with these charts. */
+	final void show(ChartData data)
+	{
+		this.data = data;
+		removeAll();
+		List.of(types, oceans, oceanCounts, groups, groupCounts, charts, tooltips).forEach(Map::clear);
 
 		JLabel title = new JLabel("Travelling Sailsman");
 		title.setFont(FontManager.getRunescapeBoldFont());
@@ -106,20 +121,20 @@ class TravellingSailsmanPanel extends PluginPanel
 		add(left(grid));
 
 		add(heading("Where"));
-		add(left(links()));
-		for (String ocean : ChartData.OCEANS)
+		// without charts, "None" would save that nothing is left out
+		if (!data.getRegions().isEmpty())
+		{
+			add(left(links()));
+		}
+		for (String ocean : data.getRegions().keySet())
 		{
 			add(left(ocean(ocean)));
 		}
 
 		add(Box.createVerticalStrut(12));
-		ready.setForeground(Color.WHITE);
 		add(left(ready));
 		add(left(leftOut));
 		add(Box.createVerticalStrut(6));
-		plan.setFont(FontManager.getRunescapeBoldFont());
-		plan.addActionListener(e -> actions.plan());
-		stop.addActionListener(e -> actions.stop());
 		JPanel buttons = new JPanel(new BorderLayout(4, 0));
 		buttons.setOpaque(false);
 		buttons.add(plan, BorderLayout.CENTER);
@@ -195,10 +210,16 @@ class TravellingSailsmanPanel extends PluginPanel
 
 	private static JLabel link(String text, String tooltip, Runnable action)
 	{
-		JLabel l = small("<html><u>" + text + "</u></html>");
-		l.setToolTipText(tooltip);
-		l.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-		l.addMouseListener(new MouseAdapter()
+		JLabel l = small(html("<u>" + text + "</u>"));
+		onPress(l, tooltip, action);
+		return l;
+	}
+
+	private static void onPress(JLabel label, String tooltip, Runnable action)
+	{
+		label.setToolTipText(tooltip);
+		label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		label.addMouseListener(new MouseAdapter()
 		{
 			@Override
 			public void mousePressed(MouseEvent e)
@@ -206,6 +227,26 @@ class TravellingSailsmanPanel extends PluginPanel
 				action.run();
 			}
 		});
+	}
+
+	private static String html(String text)
+	{
+		return "<html>" + text + "</html>";
+	}
+
+	private static String white(String text)
+	{
+		return "<span style='color:white'>" + text + "</span>";
+	}
+
+	/** Adds a text that wraps to a column. */
+	private static JLabel note(JPanel column, String text, Color color, int above, int below)
+	{
+		JLabel l = wrapping(WIDTH);
+		l.setText(text);
+		l.setForeground(color);
+		l.setBorder(BorderFactory.createEmptyBorder(above, 0, below, 0));
+		column.add(left(l));
 		return l;
 	}
 
@@ -226,7 +267,7 @@ class TravellingSailsmanPanel extends PluginPanel
 		b.setFont(FontManager.getRunescapeSmallFont());
 		b.setVerticalTextPosition(SwingConstants.BOTTOM);
 		b.setHorizontalTextPosition(SwingConstants.CENTER);
-		b.setMargin(new java.awt.Insets(3, 0, 3, 0));
+		b.setMargin(new Insets(3, 0, 3, 0));
 		b.setFocusPainted(false);
 		b.addActionListener(e ->
 		{
@@ -271,7 +312,7 @@ class TravellingSailsmanPanel extends PluginPanel
 	{
 		Map<String, List<Chart>> seas = data.getRegions().get(ocean);
 		JCheckBox box = box(ocean, FontManager.getRunescapeFont());
-		tooltips.put(box, String.format("%,d bonus XP for completing all of it", ChartData.OCEAN_XP.get(ocean)));
+		tooltips.put(box, String.format("%,d bonus XP for completing all of it", data.xp(ocean)));
 		box.addActionListener(e -> toggleSeas(seas.keySet(), box.isSelected()));
 		oceans.put(ocean, box);
 		JPanel list = column();
@@ -284,7 +325,7 @@ class TravellingSailsmanPanel extends PluginPanel
 	{
 		JCheckBox box = box(sea, FontManager.getRunescapeSmallFont());
 		int level = charts.stream().mapToInt(Chart::getLevel).max().orElse(1);
-		tooltips.put(box, String.format("Completing it needs level %d and gives %,d bonus XP", level, data.getGroupXp().get(sea)));
+		tooltips.put(box, String.format("Completing it needs level %d and gives %,d bonus XP", level, data.xp(sea)));
 		box.addActionListener(e -> toggleSeas(Set.of(sea), box.isSelected()));
 		groups.put(sea, box);
 		JPanel list = column();
@@ -321,22 +362,15 @@ class TravellingSailsmanPanel extends PluginPanel
 		arrow.setHorizontalAlignment(SwingConstants.CENTER);
 		JPanel head = row(box, count);
 		head.add(arrow, BorderLayout.WEST);
-		MouseAdapter expand = new MouseAdapter()
+		for (JLabel l : List.of(arrow, count))
 		{
-			@Override
-			public void mousePressed(MouseEvent e)
+			onPress(l, tooltip, () ->
 			{
 				onOpen.run();
 				list.setVisible(!list.isVisible());
 				arrow.setText(list.isVisible() ? "-" : "+");
 				revalidate();
-			}
-		};
-		for (JComponent c : new JComponent[]{arrow, count})
-		{
-			c.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-			c.setToolTipText(tooltip);
-			c.addMouseListener(expand);
+			});
 		}
 		JPanel p = column();
 		// not left(): that fixes the height, and rows are added later
@@ -428,38 +462,44 @@ class TravellingSailsmanPanel extends PluginPanel
 				List<Chart> todo = sea.getValue().stream().filter(c -> !done.contains(c.getId())).collect(Collectors.toList());
 				List<Chart> open = todo.stream().filter(c -> !lockedCharts.containsKey(c.getId())).collect(Collectors.toList());
 				int picked = (int) open.stream().filter(selection::contains).count();
-				String why = todo.isEmpty() ? DONE : lockedRegions.get(sea.getKey());
+				String why = todo.isEmpty() ? charted(sea.getKey()) : lockedRegions.get(sea.getKey());
 				show(groups.get(sea.getKey()), sea.getKey(), why, mark(why, todo.isEmpty()), picked, open.size());
 				oceanDone &= todo.isEmpty();
 				oceanPicked += picked;
 				oceanOpen += open.size();
 				touched += picked > 0 ? 1 : 0;
 			}
-			String why = oceanDone ? DONE : oceanOpen == 0 ? "Locked: open it to see what each sea needs" : null;
+			String why = oceanDone ? charted(ocean) : oceanOpen == 0 ? "Locked: open it to see what each sea needs" : null;
 			show(oceans.get(ocean), ocean, why, mark(why, oceanDone), oceanPicked, oceanOpen);
 			if (oceanPicked > 0 && oceanPicked < oceanOpen)
 			{
 				oceans.get(ocean).setText(ocean + " (" + touched + ")");
 			}
 		});
-		Set<ChartType> off = actions.excludedTypes();
 		types.forEach((t, b) ->
 		{
-			boolean charted = data.getCharts().stream().allMatch(c -> c.getType() != t || done.contains(c.getId()));
-			String locked = charted ? DONE : lockedTypes.get(t);
+			List<Chart> all = data.getCharts().stream().filter(c -> c.getType() == t).collect(Collectors.toList());
+			boolean charted = !all.isEmpty() && all.stream().allMatch(c -> done.contains(c.getId()));
+			String locked = charted ? charted(t.getLabel()) : lockedTypes.get(t);
 			Mark mark = mark(locked, charted);
 			b.setEnabled(locked == null);
 			b.setDisabledIcon(mark == null ? null : mark.over(b.getIcon()));
 			disabledText(b, mark);
-			b.setSelected(!off.contains(t) && locked == null);
+			b.setSelected(!typesOff.contains(t) && locked == null);
 			b.setToolTipText(locked != null ? locked : t.getLabel() + ": " + t.getXp() + " XP each. " + (b.isSelected() ? "Included" : "Left out"));
 			b.setForeground(b.isSelected() ? Color.WHITE : ColorScheme.MEDIUM_GRAY_COLOR);
 		});
 	}
 
+	/** What to say when all known charts of this sea, ocean or type are charted. */
+	private String charted(String name)
+	{
+		return data.getIncomplete().contains(name) ? DONE_HERE : DONE;
+	}
+
 	private static Mark mark(String whyNot, boolean charted)
 	{
-		return whyNot == null ? null : charted ? Mark.CHARTED : Mark.LOCKED;
+		return whyNot == null || whyNot.equals(DONE_HERE) ? null : charted ? Mark.CHARTED : Mark.LOCKED;
 	}
 
 	/** The look and feel ignores the foreground of what is disabled. */
@@ -502,22 +542,15 @@ class TravellingSailsmanPanel extends PluginPanel
 		done = o.getPlayer() == null ? Set.of() : o.getPlayer().getCompleted();
 		showSelection();
 		PlayerState p = o.getPlayer();
-		boat.setText(p == null ? "Log in to see your charts" : "<html>" + boatLine(p) + "</html>");
-		for (Map.Entry<String, Map<String, List<Chart>>> ocean : data.getRegions().entrySet())
+		boat.setText(p == null ? "Log in to see your charts" : html(boatLine(p)));
+		data.getRegions().forEach((ocean, seas) ->
 		{
-			int done = 0;
-			int total = 0;
-			for (Map.Entry<String, List<Chart>> sea : ocean.getValue().entrySet())
-			{
-				int d = o.getDone().getOrDefault(sea.getKey(), 0);
-				progress(groupCounts.get(sea.getKey()), d, sea.getValue().size());
-				done += d;
-				total += sea.getValue().size();
-			}
-			progress(oceanCounts.get(ocean.getKey()), done, total);
-		}
+			seas.forEach((sea, charts) -> progress(sea, groupCounts.get(sea), charts));
+			progress(ocean, oceanCounts.get(ocean), seas.values().stream().flatMap(List::stream).collect(Collectors.toList()));
+		});
 
-		ready.setText(p == null ? "" : o.getReady() == 0 && !following(o) ? "Nothing left to chart here" : o.getReady() + (o.getReady() == 1 ? " chart" : " charts") + " to go");
+		boolean following = !o.getRoute().isEmpty();
+		ready.setText(p == null ? "" : o.getReady() == 0 && !following ? "Nothing left to chart here" : o.getReady() + (o.getReady() == 1 ? " chart" : " charts") + " to go");
 		leftOut.removeAll();
 		if (p != null)
 		{
@@ -525,11 +558,10 @@ class TravellingSailsmanPanel extends PluginPanel
 		}
 
 		planning = o.getStatus() == Overview.Status.PLANNING;
-		boolean following = !o.getRoute().isEmpty();
 		plan.setText(planning ? planningText() : !following ? "Plan route" : o.isOutdated() ? "Update route" : "Re-plan");
 		plan.setEnabled(p != null && !planning && o.getReady() > 0);
 		stop.setVisible(following);
-		message.setText(o.getMessage() == null ? following && o.isOutdated() ? "<html>Your filters changed since this route</html>" : "" : "<html>" + o.getMessage() + "</html>");
+		message.setText(o.getMessage() == null ? following && o.isOutdated() ? html("Your filters changed since this route") : "" : html(o.getMessage()));
 		message.setForeground(NextStopOverlay.WARNING);
 
 		stops.removeAll();
@@ -568,16 +600,19 @@ class TravellingSailsmanPanel extends PluginPanel
 		{
 			if (!water.isEmpty())
 			{
-				JLabel l = wrapping(WIDTH);
-				l.setText("<html>" + water.size() + " left out until I know your boat's upgrades. Board it once so I can check them.</html>");
-				l.setForeground(GOLD);
-				leftOut.add(left(l));
+				note(leftOut, html(water.size() + " left out until I know your boat's upgrades. Board it once so I can check them."), GOLD, 0, 0);
 			}
 			return;
 		}
 		for (Hazard h : Hazard.values())
 		{
-			need(h.getGear(), h.getLabel() + ". " + h.getHow() + ".", water.stream().filter(c -> c.getHazard() == h).collect(Collectors.toList()));
+			Upgrade u = data.getUpgrades().get(h);
+			if (u == null)
+			{
+				// still reading the game's files
+				return;
+			}
+			need(u.getName(), h.getLabel() + ". " + u.how() + ".", water.stream().filter(c -> c.getHazard() == h).collect(Collectors.toList()));
 		}
 		for (BoatSize max : BoatSize.values())
 		{
@@ -603,32 +638,26 @@ class TravellingSailsmanPanel extends PluginPanel
 		boolean open = openNeeds.contains(what);
 		JLabel head = small((open ? "-  " : "+  ") + charts.size() + (charts.size() == 1 ? " needs " : " need ") + what);
 		head.setForeground(GOLD);
-		head.setToolTipText("Show how, and which charts");
-		head.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
 		JLabel details = wrapping(WIDTH - INDENT);
-		StringBuilder text = new StringBuilder("<html>").append(how);
-		charts.forEach(c -> text.append("<br><span style='color:white'>").append(c.getName()).append("</span> (").append(c.getType().getLabel().toLowerCase()).append(")"));
-		details.setText(text.append("</html>").toString());
+		details.setText(html(how + charts.stream()
+			.map(c -> "<br>" + white(c.getName()) + " (" + c.getType().getLabel().toLowerCase() + ")")
+			.collect(Collectors.joining())));
 		details.setBorder(BorderFactory.createEmptyBorder(2, INDENT, 6, 0));
 		details.setVisible(open);
-		head.addMouseListener(new MouseAdapter()
+		onPress(head, "Show how, and which charts", () ->
 		{
-			@Override
-			public void mousePressed(MouseEvent e)
+			boolean show = !details.isVisible();
+			if (show)
 			{
-				boolean show = !details.isVisible();
-				if (show)
-				{
-					openNeeds.add(what);
-				}
-				else
-				{
-					openNeeds.remove(what);
-				}
-				details.setVisible(show);
-				head.setText((show ? "-" : "+") + head.getText().substring(1));
-				revalidate();
+				openNeeds.add(what);
 			}
+			else
+			{
+				openNeeds.remove(what);
+			}
+			details.setVisible(show);
+			head.setText((show ? "-" : "+") + head.getText().substring(1));
+			revalidate();
 		});
 		leftOut.add(left(head));
 		leftOut.add(left(details));
@@ -651,33 +680,21 @@ class TravellingSailsmanPanel extends PluginPanel
 		return (p.getBoat() == null ? "Your boat" : p.getBoat().toString()) + (missing.length() == 0 ? ", ready for every sea" : ". Can't enter yet: " + missing);
 	}
 
-	private static void progress(JLabel label, int done, int total)
+	private void progress(String name, JLabel label, List<Chart> charts)
 	{
-		label.setText(done + "/" + total);
-		label.setForeground(done == total ? ColorScheme.PROGRESS_COMPLETE_COLOR : ColorScheme.LIGHT_GRAY_COLOR);
-	}
-
-	private static boolean following(Overview o)
-	{
-		return !o.getRoute().isEmpty();
+		long charted = charts.stream().filter(c -> done.contains(c.getId())).count();
+		label.setText(charted + "/" + charts.size());
+		label.setForeground(charted == charts.size() && !data.getIncomplete().contains(name) ? ColorScheme.PROGRESS_COMPLETE_COLOR : ColorScheme.LIGHT_GRAY_COLOR);
 	}
 
 	private void list(Overview o)
 	{
 		Route route = o.getRoute();
-		JLabel totals = wrapping(WIDTH);
-		totals.setText(String.format("%s, %,.0f tiles, %,d XP", Overview.time(route.tiles(), o.getSpeed()), route.tiles(), o.getXp()));
-		totals.setForeground(Color.WHITE);
-		totals.setToolTipText("About how long you'll sail, how far, and the XP including completion bonuses");
-		totals.setBorder(BorderFactory.createEmptyBorder(10, 0, 6, 0));
-		stops.add(left(totals));
+		String totals = String.format("%s, %,.0f tiles, %,d XP", Overview.time(route.tiles(), o.getSpeed()), route.tiles(), o.getXp());
+		note(stops, totals, Color.WHITE, 10, 6).setToolTipText("About how long you'll sail, how far, and the XP including completion bonuses");
 		if (o.getBoarding() != null)
 		{
-			JLabel board = wrapping(WIDTH);
-			board.setText("<html>" + o.getBoarding() + "</html>");
-			board.setForeground(GOLD);
-			board.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
-			stops.add(left(board));
+			note(stops, html(o.getBoarding()), GOLD, 0, 8);
 		}
 		tools(route, o.getGuide());
 		List<Route.Leg> legs = route.getLegs();
@@ -696,25 +713,20 @@ class TravellingSailsmanPanel extends PluginPanel
 	private void tools(Route route, Guide guide)
 	{
 		Set<Tool> needed = Tool.neededFor(route.chartList().collect(Collectors.toSet()));
-		if (needed.isEmpty())
-		{
-			return;
-		}
 		boolean unknown = guide.getInventory() == null;
 		String list = needed.stream().filter(t -> unknown || guide.lacks(t)).map(Tool::getLabel).collect(Collectors.joining(", "));
 		if (list.isEmpty())
 		{
 			return;
 		}
-		JLabel l = wrapping(WIDTH);
-		l.setText("<html>" + (unknown ? "Bring: " : "Missing: ") + list + "</html>");
-		if (!unknown)
+		if (unknown)
 		{
-			l.setForeground(NextStopOverlay.WARNING);
-			l.setToolTipText("Take them from the cargo hold of your boat");
+			note(stops, html("Bring: " + list), ColorScheme.LIGHT_GRAY_COLOR, 0, 8);
 		}
-		l.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
-		stops.add(left(l));
+		else
+		{
+			note(stops, html("Missing: " + list), NextStopOverlay.WARNING, 0, 8).setToolTipText("Take them from the cargo hold of your boat");
+		}
 	}
 
 	private JComponent stop(int i, Route.Leg leg, Overview o)
@@ -724,7 +736,6 @@ class TravellingSailsmanPanel extends PluginPanel
 		JPanel p = new JPanel(new BorderLayout(6, 0));
 		p.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 3, 0, 0, i == 0 ? GOLD : s.color()), BorderFactory.createEmptyBorder(i == 0 ? 4 : 2, 6, i == 0 ? 4 : 2, 6)));
-		Drink drink = s.getKind() == Stop.Kind.CHART ? c.getDrink() : null;
 		String name = i + 1 + ". " + s.title();
 		JLabel image = new JLabel();
 		JLabel label;
@@ -732,49 +743,40 @@ class TravellingSailsmanPanel extends PluginPanel
 		{
 			image.setIcon(icon(s.icon(), image));
 			label = wrapping(STOP_WIDTH);
-			label.setText("<html><span style='color:white'>" + name + "</span><br>" + details(leg, drink, o.isShowAnswers()) + "</html>");
+			label.setText(html(white(name) + "<br>" + details(leg, o.isShowAnswers())));
 		}
 		else
 		{
 			// one line; the rest is in the tooltip
 			image.setIcon(smallIcon(s.icon()));
 			label = small(name + part(s));
-			label.setForeground(drink == null ? Color.WHITE : NextStopOverlay.WARNING);
+			label.setForeground(s.warning() == null ? Color.WHITE : NextStopOverlay.WARNING);
 		}
 		p.add(image, BorderLayout.WEST);
 		p.add(label, BorderLayout.CENTER);
 		if (!s.isSwitch())
 		{
 			JLabel skip = small("x");
-			skip.setToolTipText("Skip this chart. Tick it again under Where to put it back");
 			skip.setVerticalAlignment(SwingConstants.TOP);
-			skip.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-			skip.addMouseListener(new MouseAdapter()
-			{
-				@Override
-				public void mousePressed(MouseEvent e)
-				{
-					select(actions.selection().withChart(c, false, data));
-				}
-			});
+			onPress(skip, "Skip this chart. Tick it again under Where to put it back", () -> select(actions.selection().withChart(c, false, data)));
 			p.add(skip, BorderLayout.EAST);
 		}
 		// the step already has the answer
-		p.setToolTipText("<html>" + details(leg, drink, false) + "<br>" + o.getGuide().step(s, data, o.isShowAnswers()) + "</html>");
+		p.setToolTipText(html(details(leg, false) + "<br>" + o.getGuide().step(s, data, o.isShowAnswers())));
 		p.setAlignmentX(Component.LEFT_ALIGNMENT);
 		return p;
 	}
 
 	/** Where it is, how far, and what to watch out for. */
-	private static String details(Route.Leg leg, Drink drink, boolean showAnswer)
+	private static String details(Route.Leg leg, boolean showAnswer)
 	{
 		Stop s = leg.getStop();
 		Chart c = s.getChart();
 		String step = step(s);
 		return s.describe()
-			+ (showAnswer && !s.isSwitch() && !c.getAnswer().isEmpty() ? "<br><span style='color:white'>Answer: " + c.getAnswer() + "</span>" : "")
+			+ (showAnswer && !s.isSwitch() && !c.getAnswer().isEmpty() ? "<br>" + white("Answer: " + c.getAnswer()) : "")
 			+ "<br>" + Math.round(leg.getTiles()) + " tiles" + (step == null ? "" : ", " + step)
-			+ (drink == null ? "" : "<br><span style='color:#ffb347'>" + drink.getWarning() + "</span>");
+			+ (s.warning() == null ? "" : "<br><span style='color:#ffb347'>" + s.warning() + "</span>");
 	}
 
 	/** Tells the stops of a weather chart apart. A duck is only ever one stop in the list. */

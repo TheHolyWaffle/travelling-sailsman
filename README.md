@@ -38,14 +38,14 @@ In the game view, an area around each chart shows from where you can chart it, a
 
 ## A line to sail along
 
-While you sail, the course is drawn in the game view too. It is the same line as on the world map, and it stays where it is for as long as you follow it, past each stop and on to the next.
+While you sail, the course is drawn in the game view and on the minimap too. It is the same line as on the world map, and it stays where it is for as long as you follow it, past each stop and on to the next.
 
 - It has room for your boat. A raft gets through gaps that a sloop has to go around.
 - It only has the turns your boat can make: one step of 22.5° at a time, and wider when you sail faster or catch a gust.
 - It keeps away from the shore, and out of water your boat can't handle.
 - It uses reverse and turns on the spot only to get out of tight places.
 
-Leave the line by more than a few tiles and you get a new one that leads back to it. In the settings you can turn it off, or choose the **Tracer** style: a fainter line with lights running along it in the direction to sail.
+Leave the line by more than a few tiles and you get a new one that leads back to it. In the settings you can turn it off in either place, or choose the **Tracer** style: a fainter line with lights running along it in the direction to sail. **Course behind things** hides the parts of the line that are behind something: boats, creatures, rocks, buildings and land. It works with and without a GPU plugin. It is off at first, because it takes a bit of time for every frame.
 
 With [Shortest Path](https://github.com/Skretzo/shortest-path) installed, planning while ashore immediately shows the way to the dock where your boat is. When a chart is on land, it leads you there once you have docked, and back to your boat afterwards. Both can be turned off in the settings.
 
@@ -56,10 +56,13 @@ With [Shortest Path](https://github.com/Skretzo/shortest-path) installed, planni
 
 ## Data
 
-Everything the plugin knows about charts comes from two places: the game's own files and the [OSRS Wiki](https://oldschool.runescape.wiki/) (CC BY-NC-SA 3.0). To rebuild it after a game update, start the game once and run:
+The plugin reads as much as it can from the game itself each time the client starts, so it changes along with the game:
+
+- from the map files: where the water is, what stands in it, where it is dangerous, and where oddities, gangplanks and buoys are
+- from the game's tables: every chart's type, level, directions, sea and ocean, the docks with the level and quest they need, and what a boat needs for dangerous water
+
+The rest is bundled, because the client doesn't have it: where the other charts are, names, riddle answers, boat limits, XP, where aggressive sea creatures live, and which object, NPC or bottle belongs to a chart. That comes from the [OSRS Wiki](https://oldschool.runescape.wiki/) (CC BY-NC-SA 3.0) and from RuneLite's names for things. To rebuild it after a game update, start the game once and run:
 
     ./gradlew -p tools run
 
-From the wiki it fetches where each chart is, levels, riddle answers, XP and where aggressive sea creatures live. From the game's files it reads directions, docks, hazards and the object or NPC of each chart. It stops if the two don't fit together.
-
-Where the water is, what stands in it and where it is dangerous is not part of this. The plugin reads that from the map files of the game itself each time the client starts, so it changes along with the game.
+This also writes what the client would tell to the test resources, so the tests show whether everything still fits together. Until then, the plugin leaves out charts it doesn't know or can't find, and says so in the log.

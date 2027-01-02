@@ -10,8 +10,11 @@ import static org.mockito.Mockito.when;
 import java.awt.Color;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
-import java.util.Arrays;
 import java.util.List;
+import net.runelite.api.Constants;
+import net.runelite.api.Scene;
+import net.runelite.api.Tile;
+import net.runelite.client.callback.RenderCallbackManager;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -23,8 +26,9 @@ public class CourseOverlayTest
 	private final TestCamera camera = new TestCamera(X, Y);
 	private final TravellingSailsmanPlugin plugin = mock(TravellingSailsmanPlugin.class);
 	private final TravellingSailsmanConfig config = mock(TravellingSailsmanConfig.class, CALLS_REAL_METHODS);
+	private final SeaLayer layer = new SeaLayer(camera.client, new RenderCallbackManager());
 	private long now;
-	private final CourseOverlay overlay = new CourseOverlay(camera.client, plugin, config)
+	private final CourseOverlay overlay = new CourseOverlay(camera.client, plugin, config, layer)
 	{
 		@Override
 		long now()
@@ -53,11 +57,6 @@ public class CourseOverlayTest
 		return new Color(image.getRGB((int) p.getX(), (int) p.getY()), true);
 	}
 
-	private static boolean isEmpty(BufferedImage image)
-	{
-		return Arrays.stream(TestCamera.pixels(image)).allMatch(p -> p == 0);
-	}
-
 	@Test
 	public void drawsOneLineFromTheBow()
 	{
@@ -72,16 +71,64 @@ public class CourseOverlayTest
 	}
 
 	@Test
+	public void looksTheSameBehindThingsWhenThereAreNone()
+	{
+		Scene sea = TestCamera.scene(new Tile[4][Constants.EXTENDED_SCENE_SIZE][Constants.EXTENDED_SCENE_SIZE], new int[4][][]);
+		when(camera.top.getScene()).thenReturn(sea);
+		for (TravellingSailsmanConfig.CourseStyle style : TravellingSailsmanConfig.CourseStyle.values())
+		{
+			when(config.courseStyle()).thenReturn(style);
+			when(config.courseBehind()).thenReturn(false);
+			int[] plain = TestCamera.pixels(overlay);
+			when(config.courseBehind()).thenReturn(true);
+			int[] behind = TestCamera.pixels(overlay);
+			for (int i = 0; i < plain.length; i++)
+			{
+				assertEquals(new Color(plain[i], true).getAlpha(), new Color(behind[i], true).getAlpha(), 3);
+			}
+		}
+	}
+
+	/** The lights cut corners in other places than the line, which are far apart when zoomed in. */
+	@Test
+	public void lightsInBendsAreCompleteBehindThings()
+	{
+		Scene sea = TestCamera.scene(new Tile[4][Constants.EXTENDED_SCENE_SIZE][Constants.EXTENDED_SCENE_SIZE], new int[4][][]);
+		when(camera.top.getScene()).thenReturn(sea);
+		when(camera.client.getScale()).thenReturn(5000);
+		when(config.courseStyle()).thenReturn(TravellingSailsmanConfig.CourseStyle.TRACER);
+		Course bend = new Course(new double[]{X + 40.5, X + 52, X + 52}, new double[]{Y + 52, Y + 52, Y + 62.5}, 8);
+		when(plugin.boatAsDrawn()).thenReturn(new Pilot.Pose(X + 42, Y + 52, 12));
+		Stop stop = TestWorld.stop(TestWorld.DATA.getCharts().get(0));
+		when(plugin.getRoute()).thenReturn(new Route(List.of(new Route.Leg(stop, List.of(), 22, bend))));
+		for (int frame = 0; frame < 50; frame++)
+		{
+			now = frame * 20_000_000L;
+			when(config.courseBehind()).thenReturn(false);
+			int[] plain = TestCamera.pixels(overlay);
+			when(config.courseBehind()).thenReturn(true);
+			int[] behind = TestCamera.pixels(overlay);
+			// turning it off drops the picture, and something could be left in it
+			int[] again = TestCamera.pixels(overlay);
+			for (int i = 0; i < plain.length; i++)
+			{
+				assertEquals("frame " + frame, plain[i] >>> 24, behind[i] >>> 24, 3);
+				assertEquals("left over in frame " + frame, behind[i], again[i]);
+			}
+		}
+	}
+
+	@Test
 	public void drawsNothingWhenThereIsNothingToFollow()
 	{
 		when(plugin.boatAsDrawn()).thenReturn(null);
-		assertTrue("ashore", isEmpty(TestCamera.draw(overlay)));
+		assertTrue("ashore", TestCamera.isEmpty(overlay));
 		sail();
 		when(config.showCourse()).thenReturn(false);
-		assertTrue("turned off", isEmpty(TestCamera.draw(overlay)));
+		assertTrue("turned off", TestCamera.isEmpty(overlay));
 		when(config.showCourse()).thenReturn(true);
 		when(plugin.getRoute()).thenReturn(Route.EMPTY);
-		assertTrue("no route", isEmpty(TestCamera.draw(overlay)));
+		assertTrue("no route", TestCamera.isEmpty(overlay));
 	}
 
 	/** Where the line is brightest. */
@@ -126,10 +173,10 @@ public class CourseOverlayTest
 		// sailing on doesn't move the lights
 		now = 400_000_000L;
 		BufferedImage image = TestCamera.draw(overlay);
+		assertFalse(TestCamera.isEmpty(overlay));
 		Route route = plugin.getRoute();
 		when(plugin.getRoute()).thenReturn(route.withNext(route.next().withCourse(first.after(2))));
 		BufferedImage later = TestCamera.draw(overlay);
-		assertFalse(isEmpty(image));
 		assertEquals(at(image, X + 50.5, Y + 50), at(later, X + 50.5, Y + 50));
 		assertEquals(light(image), light(later), 0.3);
 		PreviewTest.save(image, "tracer");

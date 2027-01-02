@@ -1,6 +1,7 @@
 package com.travellingsailsman;
 
 import com.google.common.primitives.Doubles;
+import java.awt.geom.Path2D;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -98,6 +99,12 @@ class Course
 		return along;
 	}
 
+	/** How far along the line the front of a boat is. */
+	double bow(Pilot.Pose boat, Hull hull)
+	{
+		return along(boat.getX(), boat.getY()) + hull.front();
+	}
+
 	/** How far a boat is from where it should be. */
 	double off(double px, double py)
 	{
@@ -145,6 +152,18 @@ class Course
 		System.arraycopy(x, i, xs, 1, x.length - i);
 		System.arraycopy(y, i, ys, 1, y.length - i);
 		return new Course(xs, ys, heading);
+	}
+
+	/** To draw, in tiles on the world map. */
+	Path2D shape()
+	{
+		Path2D.Double path = new Path2D.Double();
+		path.moveTo(x[0], y[0]);
+		for (int i = 1; i < x.length; i++)
+		{
+			path.lineTo(x[i], y[i]);
+		}
+		return path;
 	}
 
 	/** To draw on a map. */

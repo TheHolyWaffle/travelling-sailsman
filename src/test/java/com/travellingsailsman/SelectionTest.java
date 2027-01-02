@@ -10,8 +10,7 @@ import org.junit.Test;
 public class SelectionTest
 {
 	private static final String SEA = "Arrow Passage";
-	private static final Set<String> SEAS = TestWorld.DATA.getRegions().values().stream().flatMap(m -> m.keySet().stream()).collect(Collectors.toSet());
-	private static final Selection NONE = new Selection(SEAS, Set.of());
+	private static final Selection NONE = new Selection(TestWorld.allBut(), Set.of());
 	private static final Selection ALL = new Selection(Set.of(), Set.of());
 
 	private static Set<Chart> planned(Selection s)

@@ -56,6 +56,17 @@ class Route
 		return legs.isEmpty() ? null : legs.get(0);
 	}
 
+	/** Null when there is none. */
+	Stop nextStop()
+	{
+		return legs.isEmpty() ? null : legs.get(0).getStop();
+	}
+
+	Stream<Stop> stops()
+	{
+		return legs.stream().map(Leg::getStop);
+	}
+
 	/** The same route with another first leg. */
 	Route withNext(Leg leg)
 	{
@@ -70,6 +81,19 @@ class Route
 		return new Route(legs.stream().map(l -> l.withCourse(null)).collect(Collectors.toList()));
 	}
 
+	/** The first legs, as far as there is a line to sail. @param ahead how far past the next stop, in tiles */
+	List<Leg> laid(double ahead)
+	{
+		int count = 0;
+		double start = 0;
+		while (count < legs.size() && start < ahead && legs.get(count).getCourse() != null)
+		{
+			start += count == 0 ? 0 : legs.get(count).getCourse().length();
+			count++;
+		}
+		return legs.subList(0, count);
+	}
+
 	double tiles()
 	{
 		return legs.stream().mapToDouble(Leg::getTiles).sum();
@@ -78,7 +102,7 @@ class Route
 	/** Every chart on the route once, in order. */
 	Stream<Chart> chartList()
 	{
-		return legs.stream().map(Leg::getStop).filter(s -> !s.isSwitch()).map(Stop::getChart).distinct();
+		return stops().filter(s -> !s.isSwitch()).map(Stop::getChart).distinct();
 	}
 
 	long charts()

@@ -1,5 +1,6 @@
 package com.travellingsailsman;
 
+import com.google.common.collect.Sets;
 import java.util.Collections;
 import java.util.Set;
 import lombok.Value;
@@ -18,17 +19,10 @@ class Guide
 	Set<Integer> inventory;
 	Set<Integer> worn;
 
-	private Set<Integer> with()
-	{
-		Set<Integer> all = new java.util.HashSet<>(inventory);
-		all.addAll(worn);
-		return all;
-	}
-
 	/** Whether the tool for this kind of chart is missing; false when we can't tell. */
 	boolean lacks(Tool tool)
 	{
-		return tool != null && inventory != null && !tool.isIn(with());
+		return tool != null && inventory != null && !tool.isIn(Sets.union(inventory, worn));
 	}
 
 	/** What is missing for this stop, or null. */

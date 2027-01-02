@@ -43,8 +43,9 @@ class SeaGraph
 	/** The largest body of water. */
 	private boolean[] ocean()
 	{
-		int[] queue = new int[Water.WIDTH * Water.HEIGHT];
-		boolean[] seen = new boolean[queue.length];
+		boolean[] seen = new boolean[Water.WIDTH * Water.HEIGHT];
+		// two for each stretch of water in a row, which have land in between
+		int[] queue = new int[seen.length + 2 * Water.HEIGHT];
 		int most = 0;
 		int largest = 0;
 		for (int s = 0; s < seen.length; s++)
@@ -67,26 +68,46 @@ class SeaGraph
 	/** Marks all water that is connected to a tile, and returns how much that is. */
 	private int flood(int from, boolean[] seen, int[] queue)
 	{
-		int tail = 0;
-		queue[tail++] = from;
-		seen[from] = true;
-		for (int head = 0; head < tail; head++)
+		int count = 0;
+		int tail = row(from, seen, queue, 0);
+		// a whole stretch of a row at a time, from and to
+		for (int head = 0; head < tail; head += 2)
 		{
-			int x = queue[head] % Water.WIDTH;
-			int y = queue[head] / Water.WIDTH;
-			for (int d = 0; d < 8; d += 2)
+			int first = queue[head];
+			int last = queue[head + 1];
+			count += last - first + 1;
+			for (int next = -Water.WIDTH; next <= Water.WIDTH; next += 2 * Water.WIDTH)
 			{
-				int u = x + DX[d];
-				int v = y + DY[d];
-				int n = v * Water.WIDTH + u;
-				if (u >= 0 && v >= 0 && u < Water.WIDTH && v < Water.HEIGHT && !seen[n] && water.kind(n) != 0)
+				for (int n = first + next; n <= last + next && n >= 0 && n < seen.length; n++)
 				{
-					seen[n] = true;
-					queue[tail++] = n;
+					if (!seen[n] && water.kind(n) != 0)
+					{
+						tail = row(n, seen, queue, tail);
+					}
 				}
 			}
 		}
-		return tail;
+		return count;
+	}
+
+	/** Adds the stretch of water in the row of this tile to the queue, and returns where that ends. */
+	private int row(int tile, boolean[] seen, int[] queue, int tail)
+	{
+		int start = tile - tile % Water.WIDTH;
+		int first = tile;
+		while (first > start && water.kind(first - 1) != 0)
+		{
+			first--;
+		}
+		int last = tile;
+		while (last < start + Water.WIDTH - 1 && water.kind(last + 1) != 0)
+		{
+			last++;
+		}
+		Arrays.fill(seen, first, last + 1, true);
+		queue[tail] = first;
+		queue[tail + 1] = last;
+		return tail + 2;
 	}
 
 	private boolean isSea(int x, int y)
@@ -120,10 +141,12 @@ class SeaGraph
 			{
 				int x = c % COLS * CELL + t % CELL;
 				int y = c / COLS * CELL + t / CELL;
-				if (isSea(x, y))
+				int middle = (inner(t % CELL) ? 2 : 0) + (inner(t / CELL) ? 2 : 0);
+				// even with the most room there can be it has to be better
+				if (30 + middle > best && isSea(x, y))
 				{
 					int room = clearance(x, y);
-					int score = room * 10 + (inner(t % CELL) ? 2 : 0) + (inner(t / CELL) ? 2 : 0);
+					int score = room * 10 + middle;
 					if (score > best)
 					{
 						best = score;
@@ -171,6 +194,13 @@ class SeaGraph
 	/** Whether water joins two nodes without leaving the box around their cells. */
 	private boolean connected(int a, int b)
 	{
+		int dx = (b % COLS - a % COLS) * CELL + (node[b] & 3) - (node[a] & 3);
+		int dy = (b / COLS - a / COLS) * CELL + (node[b] >> 2 & 3) - (node[a] >> 2 & 3);
+		if ((node[a] & node[b] & 0x30) == 0x30 && Math.min(Math.abs(dx), Math.abs(dy)) < 7)
+		{
+			// the three tiles of water on every side of both meet, as they are seven tiles apart at most
+			return true;
+		}
 		int x0 = Math.min(a % COLS, b % COLS) * CELL;
 		int y0 = Math.min(a / COLS, b / COLS) * CELL;
 		int width = (Math.abs(a % COLS - b % COLS) + 1) * CELL;
@@ -203,6 +233,11 @@ class SeaGraph
 	/** Leaves out water that no chart can be reached from, and marks what is dangerous about the rest. */
 	private void leaveOutTheRest(ChartData data)
 	{
+		byte[] hazards = new byte[node.length];
+		for (int c = 0; c < node.length; c++)
+		{
+			hazards[c] = node[c] == 0 ? 0 : (byte) hazard(c);
+		}
 		boolean[] seen = new boolean[node.length];
 		ArrayDeque<Integer> queue = new ArrayDeque<>();
 		for (Chart c : data.getCharts())
@@ -231,7 +266,7 @@ class SeaGraph
 		{
 			if (seen[c])
 			{
-				link[c] |= (byte) (near(c) << 4);
+				link[c] |= (byte) (near(hazards, c) << 4);
 			}
 			else
 			{
@@ -262,13 +297,13 @@ class SeaGraph
 	}
 
 	/** The hazard of a cell, or of one next to it: a boat is wider than a tile and never sails exactly along a line. */
-	private int near(int c)
+	private static int near(byte[] hazards, int c)
 	{
-		int hazard = hazard(c);
+		int hazard = hazards[c];
 		for (int d = 0; d < 8 && hazard == 0; d++)
 		{
 			int n = neighbour(c, d);
-			hazard = n < 0 ? 0 : hazard(n);
+			hazard = n < 0 ? 0 : hazards[n];
 		}
 		return hazard;
 	}

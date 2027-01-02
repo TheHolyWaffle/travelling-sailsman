@@ -7,8 +7,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
+import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
@@ -17,6 +21,7 @@ import net.runelite.api.coords.WorldPoint;
  * 16 headings at a time, turning one heading further each tick while it sails on, and with room for all of the boat. Of all
  * the ways that are left it takes the shortest that isn't fiddly: few turns, and not along the shore.
  */
+@RequiredArgsConstructor
 class Pilot
 {
 	/** How far to stay within the leg the planner drew, in tiles, and when there is no room for the boat there. */
@@ -49,6 +54,8 @@ class Pilot
 	private static final double NEAR = 4.5;
 	/** How close to a mooring a boat can dock. */
 	private static final double DOCKING = 3;
+	/** After looking at this many places it pays off to check whether the boat can get there at all. */
+	private static final int MANY = 1 << 15;
 	/** How far from a place the water may start. */
 	private static final int SHORE_AWAY = 30;
 	private static final int AFLOAT = 8;
@@ -115,13 +122,6 @@ class Pilot
 	private final Water water;
 	private final SeaMap map;
 	private final ChartData data;
-
-	Pilot(Water water, SeaMap map, ChartData data)
-	{
-		this.water = water;
-		this.map = map;
-		this.data = data;
-	}
 
 	/**
 	 * Gives the next few legs a course. Each goes on where the one before it ended.
@@ -293,11 +293,13 @@ class Pilot
 
 		private final Pose from;
 		private final Goal goal;
+		private final List<WorldPoint> line;
+		private final int wide;
 		/** What the boat does in a tick: for each way to move, by heading and in quarter tiles. */
 		private final int[][][] steps = new int[EFFORT.length][Hull.HEADINGS][];
 		/** How far that is in tiles. */
 		private final double[][] lengths = new double[EFFORT.length][Hull.HEADINGS];
-		/** By heading, in half steps: the one in between is for turning. */
+		/** By heading, in half steps: the one in between is for turning. The furthest points first. */
 		private final double[][] hull = new double[Hull.HEADINGS * 2][];
 		private final int reach;
 		/** The south-western corner of the tiles that are looked at. */
@@ -324,6 +326,8 @@ class Pilot
 		/** About how far it still is from each tile, never more than it really is. */
 		private final float[] left;
 		private final boolean[] arrived;
+		/** How far each tile is from the goal. */
+		private final double[] away;
 		/** Where the boat was found to have room, by place in quarter tiles and half heading, and where that was looked up. */
 		private final BitSet free = new BitSet();
 		private final BitSet known = new BitSet();
@@ -337,7 +341,7 @@ class Pilot
 			Hull shape = how.getHull();
 			this.from = from;
 			this.goal = goal;
-			int wide = attempt < 2 ? WIDE : WIDER;
+			wide = attempt < 2 ? WIDE : WIDER;
 			for (int d = 0; d < Hull.HEADINGS; d++)
 			{
 				steps[0][d] = Hull.step(d, Math.max(SLOWEST, how.getSpeed()));
@@ -350,14 +354,14 @@ class Pilot
 					lengths[move][d] = Math.hypot(steps[move][d][0], steps[move][d][1]) / 4;
 				}
 			}
-			Arrays.setAll(hull, d -> shape.points(d / 2.0, attempt == 0 ? MARGIN : TIGHT));
+			Arrays.setAll(hull, d -> furthestFirst(shape.points(d / 2.0, attempt == 0 ? MARGIN : TIGHT)));
 			reach = (int) Math.ceil(shape.reach() + MARGIN) + 1;
 			startX = (int) Math.floor(from.getX() * 4);
 			startY = (int) Math.floor(from.getY() * 4);
 			restX = from.getX() * 4 - startX;
 			restY = from.getY() * 4 - startY;
 
-			List<WorldPoint> line = toGoal(guide);
+			line = toGoal(guide);
 			x0 = line.stream().mapToInt(WorldPoint::getX).min().getAsInt() - wide;
 			y0 = line.stream().mapToInt(WorldPoint::getY).min().getAsInt() - wide;
 			w = line.stream().mapToInt(WorldPoint::getX).max().getAsInt() + wide + 1 - x0;
@@ -388,6 +392,8 @@ class Pilot
 				toll[i] = (float) map.toll(x0 + t % w, y0 + t / w, how.getHazards()) * (spare < SHORE.length ? SHORE[spare] : 1) * (followed != null && followed[t] < 0 ? CHANGE : 1);
 			}
 			arrived = new boolean[n];
+			away = new double[n];
+			Arrays.setAll(away, i -> goal.distance(x0 + tile[i] % w + 0.5, y0 + tile[i] / w + 0.5));
 			left = new float[n];
 			place = new int[n + 1];
 			int places = 0;
@@ -403,6 +409,13 @@ class Pilot
 			{
 				Arrays.fill(tileOf, place[i], place[i + 1], i);
 			}
+		}
+
+		private double[] furthestFirst(double[] points)
+		{
+			return IntStream.range(0, points.length / 2).boxed()
+				.sorted(Comparator.comparingDouble(i -> -Math.max(Math.abs(points[i * 2]), Math.abs(points[i * 2 + 1]))))
+				.flatMapToDouble(i -> DoubleStream.of(points[i * 2], points[i * 2 + 1])).toArray();
 		}
 
 		/** What comes after the goal, such as the way a duck swims, doesn't matter. */
@@ -495,7 +508,7 @@ class Pilot
 			Heap heap = new Heap();
 			for (int i = 0; i < tile.length; i++)
 			{
-				arrived[i] = goal.distance(x0 + tile[i] % w + 0.5, y0 + tile[i] / w + 0.5) <= range;
+				arrived[i] = away[i] <= range;
 				if (arrived[i])
 				{
 					left[i] = 0;
@@ -576,14 +589,15 @@ class Pilot
 				return;
 			}
 			// a docked boat touches the pier, and may only get away from it
-			boolean stuck = touching(startX, startY, from.getHeading() * 2) > 0;
+			boolean stuck = touching(startX, startY, from.getHeading() * 2, 0) > 0;
 			Heap heap = new Heap();
 			int first = state(start, startX, startY, from.getHeading(), 0);
 			visit(first, 0, -1, startX, startY);
 			heap.add(left(start, startX, startY), first);
 			int closest = first;
 			missing = Double.MAX_VALUE;
-			for (int count = 0; !heap.isEmpty(); count++)
+			int count = 0;
+			while (!heap.isEmpty())
 			{
 				int s = heap.poll();
 				Visit here = visits[s / STATES];
@@ -594,7 +608,7 @@ class Pilot
 				}
 				here.done[k] = true;
 				int i = tileOf[s / STATES];
-				double further = arrived[i] ? 0 : goal.distance(x0 + tile[i] % w + 0.5, y0 + tile[i] / w + 0.5) - range;
+				double further = arrived[i] ? 0 : away[i] - range;
 				if (further < missing)
 				{
 					missing = further;
@@ -605,6 +619,10 @@ class Pilot
 					break;
 				}
 				if ((count & 1023) == 0 && cancelled.getAsBoolean())
+				{
+					return;
+				}
+				if (count++ == MANY && !canArrive(range))
 				{
 					return;
 				}
@@ -653,6 +671,61 @@ class Pilot
 			course = line(closest);
 		}
 
+		/**
+		 * Whether there can be a line that ends close enough to be of use. Only looks at whether the boat fits somewhere in
+		 * each tile on the way, facing anywhere. That is quick, while a search that gets nowhere looks at everything else first.
+		 */
+		private boolean canArrive(double range)
+		{
+			int furthest = (int) Math.ceil(Arrays.stream(lengths).flatMapToDouble(Arrays::stream).max().getAsDouble()) + 1;
+			// in the middle of a tick a boat can be a bit outside of the tiles a line can go over; -1 for those too far from it, and for those already looked at
+			byte[] unseen = around(line, wide + furthest);
+			// it may touch something while it gets away from a pier, but never more than at the start
+			int touched = touching(startX, startY, from.getHeading() * 2, Integer.MAX_VALUE);
+			int startTile = tile[tileAt(startX, startY)];
+			unseen[startTile] = -1;
+			// towards the goal first, to be done soon when there is a way
+			Heap heap = new Heap();
+			heap.add(0, startTile);
+			while (!heap.isEmpty())
+			{
+				int t = heap.poll();
+				if (number[t] >= 0 && away[number[t]] - range <= SHORT)
+				{
+					return true;
+				}
+				for (int d = 0; d < 8; d++)
+				{
+					int x = t % w + DX[d];
+					int y = t / w + DY[d];
+					if (x < 0 || y < 0 || x >= w || y >= h || unseen[y * w + x] < 0)
+					{
+						continue;
+					}
+					unseen[y * w + x] = -1;
+					boolean leaving = Math.max(Math.abs(x - startTile % w), Math.abs(y - startTile / w)) <= reach + furthest;
+					if (fitsSomewhere(x, y, leaving ? touched : 0))
+					{
+						heap.add((float) goal.distance(x0 + x + 0.5, y0 + y + 0.5), y * w + x);
+					}
+				}
+			}
+			return false;
+		}
+
+		/** Whether there is room for the boat anywhere in this tile when it may touch this much. */
+		private boolean fitsSomewhere(int x, int y, int allowed)
+		{
+			for (int i = 0; i < 16 * Hull.HEADINGS; i++)
+			{
+				if (isFree((x0 + x) * 4 + (i & 3), (y0 + y) * 4 + (i >> 2 & 3), (i >> 4) * 2, allowed))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
 		private void visit(int state, float cost, int parent, int qx, int qy)
 		{
 			int place = state / STATES;
@@ -682,7 +755,7 @@ class Pilot
 			{
 				return true;
 			}
-			int allowed = leaving ? touching(qx, qy, heading * 2) : 0;
+			int allowed = leaving ? touching(qx, qy, heading * 2, Integer.MAX_VALUE) : 0;
 			if (heading != to)
 			{
 				int between = heading * 2 + ((to - heading + Hull.HEADINGS + 1) % Hull.HEADINGS - 1);
@@ -707,7 +780,7 @@ class Pilot
 			int i = tileAt(qx, qy);
 			if (allowed > 0 || i < 0)
 			{
-				return touching(qx, qy, halfHeading) <= allowed;
+				return touching(qx, qy, halfHeading, allowed) <= allowed;
 			}
 			if (room[tile[i]] > reach)
 			{
@@ -717,23 +790,43 @@ class Pilot
 			if (!known.get(key))
 			{
 				known.set(key);
-				free.set(key, touching(qx, qy, halfHeading) == 0);
+				free.set(key, touching(qx, qy, halfHeading, 0) == 0);
 			}
 			return free.get(key);
 		}
 
-		/** How much of the boat is over something that isn't open water. */
-		private int touching(int qx, int qy, int halfHeading)
+		/** How much of the boat is over something that isn't open water. Stops counting when it is more than this. */
+		private int touching(int qx, int qy, int halfHeading, int most)
 		{
 			double x = (qx + restX) / 4;
 			double y = (qy + restY) / 4;
 			double[] points = hull[halfHeading];
 			int touching = 0;
-			for (int i = 0; i < points.length; i += 2)
+			double open = open(qx, qy);
+			for (int i = 0; i < points.length && touching <= most; i += 2)
 			{
+				if (Math.abs(points[i]) < open && Math.abs(points[i + 1]) < open)
+				{
+					// and so are the others, which are closer
+					break;
+				}
 				touching += water.isOpen((int) Math.floor(x + points[i]), (int) Math.floor(y + points[i + 1])) ? 0 : 1;
 			}
 			return touching;
+		}
+
+		/** How far from here there is nothing but open water for sure. */
+		private double open(int qx, int qy)
+		{
+			int i = tileAt(qx, qy);
+			if (i < 0)
+			{
+				return 0;
+			}
+			int x = tile[i] % w;
+			int y = tile[i] / w;
+			// what is outside of the area isn't counted as room, and a bit less because of rounding
+			return Math.min(room[tile[i]] - 1, Math.min(Math.min(x, w - 1 - x), Math.min(y, h - 1 - y))) - 0.001;
 		}
 
 		/** Back from where the boat arrived, with only the points where it changes direction. */
@@ -798,9 +891,9 @@ class Pilot
 			}
 			long item = (long) Float.floatToIntBits(cost) << 32 | number;
 			int i = size;
-			for (; i > 1 && items[i >> 1] > item; i >>= 1)
+			for (int up; i > 1 && items[up = (i + 2) / 4] > item; i = up)
 			{
-				items[i] = items[i >> 1];
+				items[i] = items[up];
 			}
 			items[i] = item;
 		}
@@ -810,9 +903,13 @@ class Pilot
 			int top = (int) items[1];
 			long last = items[size--];
 			int i = 1;
-			for (int child; (child = i * 2) <= size; i = child)
+			for (int child; i * 4 - 2 <= size; i = child)
 			{
-				child += child < size && items[child + 1] < items[child] ? 1 : 0;
+				child = i * 4 - 2;
+				for (int k = child + 1, end = Math.min(size, i * 4 + 1); k <= end; k++)
+				{
+					child = items[k] < items[child] ? k : child;
+				}
 				if (items[child] >= last)
 				{
 					break;
