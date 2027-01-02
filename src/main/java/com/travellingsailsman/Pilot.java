@@ -895,9 +895,9 @@ class Pilot
 			}
 			long item = (long) Float.floatToIntBits(cost) << 32 | number;
 			int i = size;
-			for (; i > 1 && items[i >> 1] > item; i >>= 1)
+			for (int up; i > 1 && items[up = (i + 2) / 4] > item; i = up)
 			{
-				items[i] = items[i >> 1];
+				items[i] = items[up];
 			}
 			items[i] = item;
 		}
@@ -907,9 +907,13 @@ class Pilot
 			int top = (int) items[1];
 			long last = items[size--];
 			int i = 1;
-			for (int child; (child = i * 2) <= size; i = child)
+			for (int child; i * 4 - 2 <= size; i = child)
 			{
-				child += child < size && items[child + 1] < items[child] ? 1 : 0;
+				child = i * 4 - 2;
+				for (int k = child + 1, end = Math.min(size, i * 4 + 1); k <= end; k++)
+				{
+					child = items[k] < items[child] ? k : child;
+				}
 				if (items[child] >= last)
 				{
 					break;
