@@ -49,6 +49,8 @@ class Pilot
 	private static final double NEAR = 4.5;
 	/** How close to a mooring a boat can dock. */
 	private static final double DOCKING = 3;
+	/** After looking at this many places it pays off to check whether the boat can get there at all. */
+	private static final int MANY = 1 << 15;
 	/** How far from a place the water may start. */
 	private static final int SHORE_AWAY = 30;
 	private static final int AFLOAT = 8;
@@ -293,6 +295,8 @@ class Pilot
 
 		private final Pose from;
 		private final Goal goal;
+		private final List<WorldPoint> line;
+		private final int wide;
 		/** What the boat does in a tick: for each way to move, by heading and in quarter tiles. */
 		private final int[][][] steps = new int[EFFORT.length][Hull.HEADINGS][];
 		/** How far that is in tiles. */
@@ -339,7 +343,7 @@ class Pilot
 			Hull shape = how.getHull();
 			this.from = from;
 			this.goal = goal;
-			int wide = attempt < 2 ? WIDE : WIDER;
+			wide = attempt < 2 ? WIDE : WIDER;
 			for (int d = 0; d < Hull.HEADINGS; d++)
 			{
 				steps[0][d] = Hull.step(d, Math.max(SLOWEST, how.getSpeed()));
@@ -359,7 +363,7 @@ class Pilot
 			restX = from.getX() * 4 - startX;
 			restY = from.getY() * 4 - startY;
 
-			List<WorldPoint> line = toGoal(guide);
+			line = toGoal(guide);
 			x0 = line.stream().mapToInt(WorldPoint::getX).min().getAsInt() - wide;
 			y0 = line.stream().mapToInt(WorldPoint::getY).min().getAsInt() - wide;
 			w = line.stream().mapToInt(WorldPoint::getX).max().getAsInt() + wide + 1 - x0;
@@ -612,6 +616,10 @@ class Pilot
 				{
 					return;
 				}
+				if (count == MANY && !canArrive(range))
+				{
+					return;
+				}
 				int heading = k / 3;
 				int turning = k % 3;
 				int qx = (x0 + tile[i] % w) * 4 + (here.within[k] & 3);
@@ -655,6 +663,61 @@ class Pilot
 			}
 			missing += range - goal.getRange() > ON_DECK ? 0 : range - goal.getRange();
 			course = line(closest);
+		}
+
+		/**
+		 * Whether there can be a line that ends close enough to be of use. Only looks at whether the boat fits somewhere in
+		 * each tile on the way, facing anywhere. That is quick, while a search that gets nowhere looks at everything else first.
+		 */
+		private boolean canArrive(double range)
+		{
+			int furthest = (int) Math.ceil(Arrays.stream(lengths).flatMapToDouble(Arrays::stream).max().getAsDouble()) + 1;
+			// in the middle of a tick a boat can be a bit outside of the tiles a line can go over
+			byte[] near = around(line, wide + furthest);
+			// it may touch something while it gets away from a pier, but never more than at the start
+			int touched = touching(startX, startY, from.getHeading() * 2, Integer.MAX_VALUE);
+			int startTile = tile[tileAt(startX, startY)];
+			near[startTile] = -1;
+			// towards the goal first, to be done soon when there is a way
+			Heap heap = new Heap();
+			heap.add(0, startTile);
+			while (!heap.isEmpty())
+			{
+				int t = heap.poll();
+				if (number[t] >= 0 && away[number[t]] - range <= SHORT)
+				{
+					return true;
+				}
+				for (int d = 0; d < 8; d++)
+				{
+					int x = t % w + DX[d];
+					int y = t / w + DY[d];
+					if (x < 0 || y < 0 || x >= w || y >= h || near[y * w + x] < 0)
+					{
+						continue;
+					}
+					near[y * w + x] = -1;
+					boolean leaving = Math.max(Math.abs(x - startTile % w), Math.abs(y - startTile / w)) <= reach + furthest;
+					if (fitsSomewhere(x, y, leaving ? touched : 0))
+					{
+						heap.add((float) goal.distance(x0 + x + 0.5, y0 + y + 0.5), y * w + x);
+					}
+				}
+			}
+			return false;
+		}
+
+		/** Whether there is room for the boat anywhere in this tile when it may touch this much. */
+		private boolean fitsSomewhere(int x, int y, int allowed)
+		{
+			for (int i = 0; i < 16 * Hull.HEADINGS; i++)
+			{
+				if (isFree((x0 + x) * 4 + (i & 3), (y0 + y) * 4 + (i >> 2 & 3), (i >> 4) * 2, allowed))
+				{
+					return true;
+				}
+			}
+			return false;
 		}
 
 		private void visit(int state, float cost, int parent, int qx, int qy)
