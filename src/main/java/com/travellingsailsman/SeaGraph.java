@@ -43,8 +43,9 @@ class SeaGraph
 	/** The largest body of water. */
 	private boolean[] ocean()
 	{
-		int[] queue = new int[Water.WIDTH * Water.HEIGHT];
-		boolean[] seen = new boolean[queue.length];
+		boolean[] seen = new boolean[Water.WIDTH * Water.HEIGHT];
+		// two for each stretch of water in a row, which have land in between
+		int[] queue = new int[seen.length + 2 * Water.HEIGHT];
 		int most = 0;
 		int largest = 0;
 		for (int s = 0; s < seen.length; s++)
@@ -67,26 +68,46 @@ class SeaGraph
 	/** Marks all water that is connected to a tile, and returns how much that is. */
 	private int flood(int from, boolean[] seen, int[] queue)
 	{
-		int tail = 0;
-		queue[tail++] = from;
-		seen[from] = true;
-		for (int head = 0; head < tail; head++)
+		int count = 0;
+		int tail = row(from, seen, queue, 0);
+		// a whole stretch of a row at a time, from and to
+		for (int head = 0; head < tail; head += 2)
 		{
-			int x = queue[head] % Water.WIDTH;
-			int y = queue[head] / Water.WIDTH;
-			for (int d = 0; d < 8; d += 2)
+			int first = queue[head];
+			int last = queue[head + 1];
+			count += last - first + 1;
+			for (int next = -Water.WIDTH; next <= Water.WIDTH; next += 2 * Water.WIDTH)
 			{
-				int u = x + DX[d];
-				int v = y + DY[d];
-				int n = v * Water.WIDTH + u;
-				if (u >= 0 && v >= 0 && u < Water.WIDTH && v < Water.HEIGHT && !seen[n] && water.kind(n) != 0)
+				for (int n = first + next; n <= last + next && n >= 0 && n < seen.length; n++)
 				{
-					seen[n] = true;
-					queue[tail++] = n;
+					if (!seen[n] && water.kind(n) != 0)
+					{
+						tail = row(n, seen, queue, tail);
+					}
 				}
 			}
 		}
-		return tail;
+		return count;
+	}
+
+	/** Adds the stretch of water in the row of this tile to the queue, and returns where that ends. */
+	private int row(int tile, boolean[] seen, int[] queue, int tail)
+	{
+		int start = tile - tile % Water.WIDTH;
+		int first = tile;
+		while (first > start && water.kind(first - 1) != 0)
+		{
+			first--;
+		}
+		int last = tile;
+		while (last < start + Water.WIDTH - 1 && water.kind(last + 1) != 0)
+		{
+			last++;
+		}
+		Arrays.fill(seen, first, last + 1, true);
+		queue[tail] = first;
+		queue[tail + 1] = last;
+		return tail + 2;
 	}
 
 	private boolean isSea(int x, int y)
