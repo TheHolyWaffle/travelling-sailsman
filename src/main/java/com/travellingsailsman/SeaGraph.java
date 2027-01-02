@@ -120,10 +120,12 @@ class SeaGraph
 			{
 				int x = c % COLS * CELL + t % CELL;
 				int y = c / COLS * CELL + t / CELL;
-				if (isSea(x, y))
+				int middle = (inner(t % CELL) ? 2 : 0) + (inner(t / CELL) ? 2 : 0);
+				// even with the most room there can be it has to be better
+				if (30 + middle > best && isSea(x, y))
 				{
 					int room = clearance(x, y);
-					int score = room * 10 + (inner(t % CELL) ? 2 : 0) + (inner(t / CELL) ? 2 : 0);
+					int score = room * 10 + middle;
 					if (score > best)
 					{
 						best = score;
