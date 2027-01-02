@@ -205,6 +205,11 @@ class SeaGraph
 	/** Leaves out water that no chart can be reached from, and marks what is dangerous about the rest. */
 	private void leaveOutTheRest(ChartData data)
 	{
+		byte[] hazards = new byte[node.length];
+		for (int c = 0; c < node.length; c++)
+		{
+			hazards[c] = node[c] == 0 ? 0 : (byte) hazard(c);
+		}
 		boolean[] seen = new boolean[node.length];
 		ArrayDeque<Integer> queue = new ArrayDeque<>();
 		for (Chart c : data.getCharts())
@@ -233,7 +238,7 @@ class SeaGraph
 		{
 			if (seen[c])
 			{
-				link[c] |= (byte) (near(c) << 4);
+				link[c] |= (byte) (near(hazards, c) << 4);
 			}
 			else
 			{
@@ -264,13 +269,13 @@ class SeaGraph
 	}
 
 	/** The hazard of a cell, or of one next to it: a boat is wider than a tile and never sails exactly along a line. */
-	private int near(int c)
+	private static int near(byte[] hazards, int c)
 	{
-		int hazard = hazard(c);
+		int hazard = hazards[c];
 		for (int d = 0; d < 8 && hazard == 0; d++)
 		{
 			int n = neighbour(c, d);
-			hazard = n < 0 ? 0 : hazard(n);
+			hazard = n < 0 ? 0 : hazards[n];
 		}
 		return hazard;
 	}
