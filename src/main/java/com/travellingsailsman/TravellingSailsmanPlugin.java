@@ -285,12 +285,20 @@ public class TravellingSailsmanPlugin extends Plugin
 					SeaMap sea = seaMap(water, read);
 					Pilot pilot = new Pilot(water, sea, read);
 					RoutePlanner planner = new RoutePlanner(sea, read);
-					clientThread.invoke(() ->
+					clientThread.invokeLater(() ->
 					{
-						if (!worker.isShutdown())
+						if (worker.isShutdown())
 						{
-							start(read, pilot, planner);
+							return true;
 						}
+						GameState state = client.getGameState();
+						if (state != GameState.LOGGED_IN && state.getState() >= GameState.LOGGING_IN.getState())
+						{
+							// between two areas or worlds there is nothing to look at yet
+							return false;
+						}
+						start(read, pilot, planner);
+						return true;
 					});
 				}
 				catch (RuntimeException e)

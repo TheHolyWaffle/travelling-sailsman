@@ -681,7 +681,11 @@ public class PluginTest
 		sailTo(duck.getLocation());
 		releaseDuck();
 		sailTo(PlayerState.PORT_SARIM);
+		// everything has been read just when the boat gets to another area
+		when(client.getGameState()).thenReturn(GameState.LOADING);
 		mapRead = true;
+		tick();
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
 		tick();
 		plan();
 		assertEquals(Stop.Kind.DUCK_END, next().getKind());
