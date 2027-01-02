@@ -237,9 +237,7 @@ public class PluginTest
 
 	private void only(String... seas)
 	{
-		Set<String> off = TestWorld.DATA.getRegions().values().stream().flatMap(m -> m.keySet().stream()).collect(Collectors.toSet());
-		off.removeAll(Set.of(seas));
-		excludedRegions = String.join(",", off);
+		excludedRegions = String.join(",", TestWorld.allBut(seas));
 	}
 
 	private void onlyType(ChartType type)
