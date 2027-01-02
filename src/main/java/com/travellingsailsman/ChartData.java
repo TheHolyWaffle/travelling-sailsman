@@ -20,7 +20,7 @@ import lombok.Getter;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
 
-/** The static chart tables. See tools/build_charts.py for where they come from. */
+/** The static chart tables. Built by tools/UpdateData.java. */
 @Getter
 @Singleton
 class ChartData
@@ -40,6 +40,11 @@ class ChartData
 	/** Moorings by the id the game uses for the port of a boat. */
 	private final Map<Integer, Dock> docks = new HashMap<>();
 
+	/** Sea creatures that attack boats: the keel it takes to not be hurt by them, by NPC id. */
+	private final Map<Integer, Integer> creatures = new HashMap<>();
+	/** Where they live: x, y and the keel it takes. */
+	private final List<int[]> spawns = new ArrayList<>();
+
 	ChartData()
 	{
 		List<Chart> list = new ArrayList<>();
@@ -56,7 +61,7 @@ class ChartData
 			Chart c = new Chart(Integer.parseInt(f[0]), f[1], ChartType.valueOf(f[2]), point(f[3], f[4]), second, point(f[7], f[8]),
 				Integer.parseInt(f[9]), f[10], f[11], f[12], f[13].equals("-") ? null : Hazard.valueOf(f[13]),
 				limited ? BoatSize.valueOf(f[14].toUpperCase()) : null, limited && Character.isUpperCase(f[14].charAt(0)),
-				Integer.parseInt(f[15]), Integer.parseInt(f[16]), Integer.parseInt(f[17]),
+				Integer.parseInt(f[15]), Integer.parseInt(f[16]), Integer.parseInt(f[17]), Integer.parseInt(f[18]), Integer.parseInt(f[19]),
 				guide.get(f[0])[1], guide.get(f[0]).length > 2 ? guide.get(f[0])[2] : "");
 			list.add(c);
 			byVarbit.put(c.getVarbit(), c);
@@ -72,9 +77,43 @@ class ChartData
 		}
 		for (String[] f : read("docks.tsv"))
 		{
-			docks.put(Integer.parseInt(f[0]), new Dock(f[1], point(f[2], f[3]), point(f[4], f[5])));
+			docks.put(Integer.parseInt(f[0]), new Dock(f[1], point(f[2], f[3]), point(f[4], f[5]), Integer.parseInt(f[6])));
+		}
+		for (String[] f : read("creatures.tsv"))
+		{
+			int keel = Integer.parseInt(f[2]);
+			creatures.put(Integer.parseInt(f[0]), keel);
+			for (String at : f[3].split(" "))
+			{
+				String[] xy = at.split(",");
+				spawns.add(new int[]{Integer.parseInt(xy[0]), Integer.parseInt(xy[1]), keel});
+			}
 		}
 		charts = Collections.unmodifiableList(list);
+	}
+
+	/** The dock with its gangplank here, or null. */
+	private Dock dockAt(WorldPoint gangplank)
+	{
+		return docks.values().stream().filter(d -> d.getGangplank().equals(gangplank)).findFirst().orElse(null);
+	}
+
+	/** Where to leave the boat at this stop, or null. */
+	Dock dockFor(Stop stop)
+	{
+		return stop.isSwitch() ? stop.getSwap().getDock() : stop.isOnFoot() ? dockAt(stop.getTarget()) : null;
+	}
+
+	/** Puts the charts that stand in the water in the way of boats. Bubbles and ripples are harmless, and the others aren't objects. */
+	void block(Water water)
+	{
+		for (Chart c : charts)
+		{
+			if (c.getType() == ChartType.GENERIC || c.getType() == ChartType.DRINK_CRATE)
+			{
+				water.block(c.getLocation().getX(), c.getLocation().getY(), c.getWidth(), c.getHeight());
+			}
+		}
 	}
 
 	boolean isBottle(int item)

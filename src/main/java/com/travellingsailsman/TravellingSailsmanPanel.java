@@ -65,6 +65,9 @@ class TravellingSailsmanPanel extends PluginPanel
 	private final JPanel leftOut = column();
 	private final JLabel ready = new JLabel();
 	private final JButton plan = new JButton("Plan route");
+	private boolean planning;
+	/** How far the planning is, 0 while that isn't shown. */
+	private int percent;
 	private final JButton stop = new JButton("Stop");
 	private final JLabel message = wrapping(WIDTH);
 	private final JPanel stops = column();
@@ -521,9 +524,9 @@ class TravellingSailsmanPanel extends PluginPanel
 			boatNeeds(o, p);
 		}
 
-		boolean planning = o.getStatus() == Overview.Status.PLANNING;
+		planning = o.getStatus() == Overview.Status.PLANNING;
 		boolean following = !o.getRoute().isEmpty();
-		plan.setText(planning ? "Planning..." : !following ? "Plan route" : o.isOutdated() ? "Update route" : "Re-plan");
+		plan.setText(planning ? planningText() : !following ? "Plan route" : o.isOutdated() ? "Update route" : "Re-plan");
 		plan.setEnabled(p != null && !planning && o.getReady() > 0);
 		stop.setVisible(following);
 		message.setText(o.getMessage() == null ? following && o.isOutdated() ? "<html>Your filters changed since this route</html>" : "" : "<html>" + o.getMessage() + "</html>");
@@ -536,6 +539,21 @@ class TravellingSailsmanPanel extends PluginPanel
 		}
 		revalidate();
 		repaint();
+	}
+
+	/** Shows how far the planning is, for when it takes long. Starts again from 0 for every plan. */
+	void planning(int percent)
+	{
+		this.percent = percent;
+		if (planning)
+		{
+			plan.setText(planningText());
+		}
+	}
+
+	private String planningText()
+	{
+		return percent == 0 ? "Planning..." : "Planning " + percent + "%";
 	}
 
 	/**

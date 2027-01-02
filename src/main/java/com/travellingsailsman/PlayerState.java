@@ -20,7 +20,7 @@ class PlayerState
 	boolean conchAccess;
 	/** Charts already done, by id. */
 	Set<Integer> completed;
-	/** Bit set of the hazards the boat cannot handle. */
+	/** Bit set of the hazards the boat cannot handle, and the creatures that can hurt it. */
 	int unsafe;
 	/** Null when unknown. */
 	BoatSize boat;

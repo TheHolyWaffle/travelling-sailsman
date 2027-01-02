@@ -12,7 +12,7 @@ class Swap
 	Boat boat;
 	/** Slot of the boat that is left behind. */
 	int from;
-	/** Who has to bring the boat to this dock; null when it is there already. */
+	/** Who has to bring the boat to this dock; null when it is there already, or in a bottle. */
 	Shipwright shipwright;
 	/** Returning to the boat the route started with. */
 	boolean back;
@@ -25,7 +25,7 @@ class Swap
 
 	String name()
 	{
-		return boat.getSize().toString().toLowerCase();
+		return boat.name();
 	}
 
 	/** Where to walk to after docking. */
@@ -39,6 +39,7 @@ class Swap
 		String fetch = boat.getPort() == Boat.CAPSIZED ? "recover your capsized " + name()
 			: boat.getPort() == Boat.LOST ? "recover your " + name() + ", which is lost at sea"
 			: "bring your " + name() + " here";
-		return "Dock at " + dock.getName() + (shipwright == null ? " and board your " + name() : ", pay the shipwright to " + fetch + ", then board it");
+		return "Dock at " + dock.getName() + (boat.getPort() == Boat.BOTTLED ? ", release your " + name() + " from its bottle, then board it"
+			: shipwright == null ? " and board your " + name() : ", pay the shipwright to " + fetch + ", then board it");
 	}
 }

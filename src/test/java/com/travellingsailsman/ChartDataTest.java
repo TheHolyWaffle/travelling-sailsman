@@ -55,7 +55,7 @@ public class ChartDataTest
 	{
 		Filter f = TestWorld.everything().build();
 		java.util.Set<net.runelite.api.Quest> quests = java.util.EnumSet.of(net.runelite.api.Quest.PANDEMONIUM);
-		PlayerState p = TestWorld.maxed().level(30).finished(quests).conchAccess(false).unsafe(TestWorld.ALL_HAZARDS).build();
+		PlayerState p = TestWorld.maxed().level(30).finished(quests).conchAccess(false).unsafe(Hazard.ALL).build();
 		Overview o = Overview.of(Overview.Status.READY, p, f, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true);
 		assertEquals(java.util.EnumSet.complementOf(java.util.EnumSet.of(ChartType.GENERIC, ChartType.SPYGLASS)), o.getLockedTypes().keySet());
 		assertEquals("Locked: needs the quest Prying Times", o.getLockedTypes().get(ChartType.DRINK_CRATE));
@@ -65,7 +65,7 @@ public class ChartDataTest
 		PlayerState done = TestWorld.maxed().completed(TestWorld.DATA.getCharts().stream().map(Chart::getId).collect(java.util.stream.Collectors.toSet())).build();
 		assertTrue(Overview.of(Overview.Status.READY, done, f, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true).getLockedRegions().isEmpty());
 		// hazards only lock a sea once the boat has been seen
-		PlayerState unseen = TestWorld.maxed().unsafe(TestWorld.ALL_HAZARDS).gearKnown(false).build();
+		PlayerState unseen = TestWorld.maxed().unsafe(Hazard.ALL).gearKnown(false).build();
 		assertTrue(Overview.of(Overview.Status.READY, unseen, f, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true).getLockedRegions().isEmpty());
 	}
 

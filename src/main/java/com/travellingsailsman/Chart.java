@@ -13,7 +13,7 @@ class Chart
 	int id;
 	String name;
 	ChartType type;
-	/** The object or NPC itself. */
+	/** The object or NPC itself; the south-western tile of a bigger object. */
 	WorldPoint location;
 	/** Weather: calm spot. Duck: where it stops. Otherwise null. */
 	WorldPoint second;
@@ -32,6 +32,9 @@ class Chart
 	int varbit;
 	int objectId;
 	int npcId;
+	/** Size of the object in tiles, the way it is turned. */
+	int width;
+	int height;
 	/** In words, to follow "crate", "mermaid" and so on. */
 	String place;
 	/** The answer to the mermaid's riddle, otherwise empty. */

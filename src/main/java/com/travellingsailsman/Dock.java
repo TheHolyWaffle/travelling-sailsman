@@ -11,4 +11,6 @@ class Dock
 	WorldPoint mooring;
 	/** Where the player boards. */
 	WorldPoint gangplank;
+	/** The object there to click on for leaving and boarding: a gangplank, or a mooring post at small docks. */
+	int object;
 }

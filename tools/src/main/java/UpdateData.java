@@ -2,8 +2,12 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.travellingsailsman.Water;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.util.zip.GZIPOutputStream;
 import java.lang.reflect.Field;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -82,6 +86,7 @@ public class UpdateData
 
 		try (GameFiles game = new GameFiles(new File(args[0])))
 		{
+			Water water = game.water();
 			Map<Integer, Object[][]> hazardRows = game.rows(DBTableID.SailingSeaHazard.ID);
 			Map<Integer, Object[][]> dockRows = game.rows(DBTableID.SailingDock.ID);
 			Map<Integer, Object[][]> tasks = new TreeMap<>();
@@ -96,7 +101,8 @@ public class UpdateData
 				int id = (Integer) r[DBTableID.SailingDock.COL_DOCK_ID][0];
 				String name = (String) r[DBTableID.SailingDock.COL_NICE_NAME][0];
 				String key = name.toUpperCase().replace("'", "").replace(' ', '_').replace("CAVERN", "CAVE");
-				int[] plank = game.find(objects.getOrDefault("SAILING_GANGPLANK_" + key, objects.getOrDefault("SAILING_MOORING_" + key, -1)));
+				int object = objects.getOrDefault("SAILING_GANGPLANK_" + key, objects.getOrDefault("SAILING_MOORING_" + key, -1));
+				int[] plank = game.find(object);
 				int[] buoy = game.find(objects.getOrDefault("SAILING_DOCKING_BUOY_" + key, -1));
 				if (plank == null || buoy == null)
 				{
@@ -104,9 +110,9 @@ public class UpdateData
 					continue;
 				}
 				gangplanks.put(id, plank);
-				docks.add(row(id, name, buoy[0], buoy[1], plank[0], plank[1]));
+				docks.add(row(id, name, buoy[0], buoy[1], plank[0], plank[1], object));
 			}
-			write(out, "docks.tsv", "game dock id\tname\tmooring x\ty\tgangplank x\ty", docks);
+			write(out, "docks.tsv", "game dock id\tname\tmooring x\ty\tgangplank x\ty\tobject", docks);
 
 			List<Mermaid> mermaids = mermaids(npcs.entrySet().stream().filter(e -> e.getKey().startsWith("SAILING_CHARTING_MERMAID_GUIDE_")).map(Map.Entry::getValue).collect(Collectors.toSet()));
 			List<JsonObject> wiki = new ArrayList<>();
@@ -155,6 +161,15 @@ public class UpdateData
 					dock = (Integer) dockRows.get((Integer) required[0])[DBTableID.SailingDock.COL_DOCK_ID][0];
 				}
 				int[] boat = dock == null ? at : gangplanks.get(dock);
+				if (hazard.equals("-"))
+				{
+					// the game doesn't always say so
+					hazard = HAZARDS.get(GameFiles.hazardAround(water, boat[0], boat[1]));
+					if (!hazard.equals("-"))
+					{
+						System.out.println("chart " + id + " has no hazard in the game's list, but the water around it is " + hazard);
+					}
+				}
 				String sea = w.get("sea").getAsString();
 				String ocean = w.get("ocean").getAsString();
 				String group = sea;
@@ -201,8 +216,9 @@ public class UpdateData
 						check(Math.hypot(mermaid.x - at[0], mermaid.y - at[1]) < 30, "no mermaid near " + id);
 						npc = mermaid.npc;
 				}
+				int[] size = object < 0 ? new int[]{1, 1} : game.size(object, at[0], at[1]);
 				charts.add(row(id, title(flag), type, at[0], at[1], then[0], then[1], boat[0], boat[1], level, ocean, group, sea, hazard,
-					boatLimit(plain), varbit, object, npc).split("\t"));
+					boatLimit(plain), varbit, object, npc, size[0], size[1]).split("\t"));
 
 				Matcher place = PLACE.get(type).matcher(hint);
 				check(place.find(), "no directions in " + hint);
@@ -215,13 +231,41 @@ public class UpdateData
 				}
 				guide.add(row(id, place.group(1), answer));
 			}
-			write(out, "charts.tsv", "id\tname\ttype\tx\ty\tx2\ty2\tboatX\tboatY\tlevel\tocean\tgroup\tsea\thazard\tboat\tvarbit\tobject\tnpc",
+			write(out, "charts.tsv", "id\tname\ttype\tx\ty\tx2\ty2\tboatX\tboatY\tlevel\tocean\tgroup\tsea\thazard\tboat\tvarbit\tobject\tnpc\twidth\theight",
 				charts.stream().map(c -> String.join("\t", c)).collect(Collectors.toList()));
 			write(out, "guide.tsv", "chart\tplace\triddle answer", guide);
 			write(out, "bottles.tsv", "chart\titems", bottles);
 			seas(out, groups);
-			SeaGraph.write(game.sea(), charts, new File(out, "seagraph.bin"));
+			creatures(out, npcs);
+			// the plugin reads this from the client, which its tests don't have
+			try (OutputStream o = new GZIPOutputStream(new FileOutputStream(new File(args[2], "water.bin.gz"))))
+			{
+				o.write(water.toBytes());
+			}
 		}
+	}
+
+	/** Writes which creatures attack passing boats, where they live and the keel it takes to not be hurt: 1 for bronze up to 8 for none that will do. */
+	private static void creatures(File out, Map<String, Integer> npcs) throws Exception
+	{
+		// name, hitpoints, the most it hits with no keel and then each keel, and whether it is aggressive
+		Matcher m = Pattern.compile("\\|\\[\\[([^\\]|]+)[^\\n]*\\n\\|\\d+\\n\\|([^\\n]*)\\n\\|\\{\\{No\\|Yes\\}\\}").matcher(page("Sea creature"));
+		List<String> rows = new ArrayList<>();
+		while (m.find())
+		{
+			List<Integer> hits = Pattern.compile("\\|(\\d+)\\}\\}").matcher(m.group(2)).results().map(r -> Integer.valueOf(r.group(1))).collect(Collectors.toList());
+			check(hits.size() == 8, "the wiki has " + hits.size() + " keels for " + m.group(1));
+			int keel = hits.contains(0) ? hits.indexOf(0) : 8;
+			List<String> spawns = Pattern.compile("\\|(?:x:)?(\\d{3,4}),(?:y:)?(\\d{3,4})(?=[|\\s},])").matcher(page(m.group(1))).results()
+				.map(r -> r.group(1) + "," + r.group(2)).collect(Collectors.toList());
+			check(!spawns.isEmpty(), "no spawns of " + m.group(1));
+			System.out.println(m.group(1) + ": " + spawns.size() + " spawns, harmless from keel " + keel);
+			Integer npc = npcs.get("SAILING_" + m.group(1).toUpperCase().replace(' ', '_'));
+			check(npc != null, "no NPC for " + m.group(1));
+			rows.add(row(npc, m.group(1), keel, String.join(" ", spawns)));
+		}
+		check(rows.size() >= 5, "only " + rows.size() + " aggressive creatures on the wiki");
+		write(out, "creatures.tsv", "npc\tname\tkeel it takes to not be hurt\twhere they live", rows);
 	}
 
 	private static void seas(File out, Map<String, Integer> groups) throws Exception

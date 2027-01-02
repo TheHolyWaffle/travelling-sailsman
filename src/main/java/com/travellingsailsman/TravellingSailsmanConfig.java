@@ -84,6 +84,21 @@ public interface TravellingSailsmanConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(keyName = "avoidCreatures", name = "Avoid aggressive creatures", section = planning, position = 5,
+		description = "Sail around krakens and sharks that can hurt your boat, unless there is no way around.<br>A better keel makes more of them harmless.")
+	default boolean avoidCreatures()
+	{
+		return true;
+	}
+
+	@Range(min = 100, max = 1_000_000)
+	@ConfigItem(keyName = "searchSteps", name = "Search steps per stop", section = planning, position = 6,
+		description = "How long to look for a good route. More steps can find a slightly shorter one, but planning takes longer.")
+	default int searchSteps()
+	{
+		return 20_000;
+	}
+
 	@ConfigSection(name = "Boat", description = "What your boat can handle", position = 1, closedByDefault = true)
 	String boatSection = "boat";
 
@@ -156,7 +171,27 @@ public interface TravellingSailsmanConfig extends Config
 	@ConfigSection(name = "While sailing", description = "Guidance in the game view", position = 3)
 	String sceneSection = "scene";
 
-	@ConfigItem(keyName = "highlight", name = "Highlight charts", section = sceneSection, position = 0, description = "Outline the objects and NPCs on your route, and the dialogue choice that starts a chart")
+	@ConfigItem(keyName = "showCourse", name = "Show course", section = sceneSection, position = 0,
+		description = "Draw the line to sail in the game view. It has room for your boat, and only the turns it can make at its speed.<br>It has the colours of the line on the world map.")
+	default boolean showCourse()
+	{
+		return true;
+	}
+
+	enum CourseStyle
+	{
+		SOLID, TRACER
+	}
+
+	@ConfigItem(keyName = "courseStyle", name = "Course style", section = sceneSection, position = 0,
+		description = "Solid is a plain line. Tracer is a fainter one with lights running along it in the direction to sail.")
+	default CourseStyle courseStyle()
+	{
+		return CourseStyle.SOLID;
+	}
+
+	@ConfigItem(keyName = "highlight", name = "Highlight charts", section = sceneSection, position = 0,
+		description = "Outline the objects and NPCs on your route, the gangplank when you have to leave your boat,<br>and the dialogue choice that starts a chart")
 	default boolean highlight()
 	{
 		return true;
@@ -168,6 +203,27 @@ public interface TravellingSailsmanConfig extends Config
 	default Color reachColor()
 	{
 		return new Color(0xFF4CD964, true);
+	}
+
+	@ConfigItem(keyName = "showDanger", name = "Show water to avoid", section = sceneSection, position = 0,
+		description = "Shade the water that routes stay out of: seas your boat can't handle,<br>and where creatures live that can hurt it. Only while you are aboard.")
+	default boolean showDanger()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "showCreatures", name = "Mark dangerous creatures", section = sceneSection, position = 0,
+		description = "Outline the clickbox of krakens and sharks that attack and can hurt your boat")
+	default boolean showCreatures()
+	{
+		return true;
+	}
+
+	@Alpha
+	@ConfigItem(keyName = "dangerColor", name = "Danger colour", section = sceneSection, position = 0, description = "The water to avoid and dangerous creatures")
+	default Color dangerColor()
+	{
+		return new Color(0xFFFF3B30, true);
 	}
 
 	@ConfigItem(keyName = "highlightItems", name = "Highlight items", section = sceneSection, position = 0,
@@ -192,13 +248,6 @@ public interface TravellingSailsmanConfig extends Config
 
 	@ConfigItem(keyName = "hintArrow", name = "Hint arrow", section = sceneSection, position = 2, description = "Point the game's yellow arrow at the next stop, or at your boat while ashore")
 	default boolean hintArrow()
-	{
-		return true;
-	}
-
-	@ConfigItem(keyName = "chartPlotter", name = "Steer with Chart Plotter", section = sceneSection, position = 3,
-		description = "Send each next stop to the Chart Plotter plugin, if you have it.<br>This replaces a trip you set there yourself.")
-	default boolean chartPlotter()
 	{
 		return true;
 	}

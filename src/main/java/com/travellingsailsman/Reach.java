@@ -3,10 +3,12 @@ package com.travellingsailsman;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Value;
+import net.runelite.api.Client;
 import net.runelite.api.GameObject;
 import net.runelite.api.NPC;
 import net.runelite.api.Perspective;
 import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.coords.WorldPoint;
 
 /**
  * The area from which something can be charted: everywhere the player is within range of its edge, in a straight line.
@@ -16,7 +18,7 @@ import net.runelite.api.coords.LocalPoint;
 class Reach
 {
 	private static final int CALM_SPOT = 2;
-	private static final int DUCK_END = 10;
+	static final int DUCK_END = 10;
 	private static final int CORNER_STEPS = 8;
 
 	LocalPoint center;
@@ -36,10 +38,25 @@ class Reach
 		return new Reach(npc.getLocalLocation(), 1, 1, of(chart));
 	}
 
-	/** For stops that are just a place at sea. */
-	static Reach of(LocalPoint spot, Stop stop)
+	/** From what is known beforehand, so also while the object or NPC isn't loaded. Null when it is too far away to see. */
+	static Reach of(Client client, Chart chart)
 	{
-		return new Reach(spot, 1, 1, stop.getKind() == Stop.Kind.DUCK_END ? DUCK_END : CALM_SPOT);
+		WorldPoint at = chart.getLocation();
+		LocalPoint center = GameView.local(client, at.getX() + chart.getWidth() / 2.0, at.getY() + chart.getHeight() / 2.0);
+		return center == null ? null : new Reach(center, chart.getWidth(), chart.getHeight(), of(chart));
+	}
+
+	/** For stops that are just a place at sea. Null when it is too far away to see. */
+	static Reach of(Client client, Stop stop)
+	{
+		LocalPoint center = GameView.local(client, stop.getTarget().getX() + 0.5, stop.getTarget().getY() + 0.5);
+		return center == null ? null : new Reach(center, 1, 1, of(stop));
+	}
+
+	/** How far to reach for a stop that is just a place at sea. */
+	static int of(Stop spot)
+	{
+		return spot.getKind() == Stop.Kind.DUCK_END ? DUCK_END : CALM_SPOT;
 	}
 
 	/** How far to reach for this chart. Ashore you simply walk up to it, except that a spyglass works from a distance. */

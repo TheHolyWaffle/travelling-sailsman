@@ -105,7 +105,7 @@ class RouteMapPainter
 		for (int i = n - 1; i >= 0; i--)
 		{
 			Route.Leg leg = legs.get(i);
-			Path2D.Double line = line(leg.getPath(), map);
+			Path2D.Double line = line(leg.line(), map);
 			Color c = i == 0 ? next : fade(later, i);
 			if (line != null && line.intersects(visible) || line != null && i == 0)
 			{
