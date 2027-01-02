@@ -160,6 +160,8 @@ public class GameMap
 		for (int skip = bigSmart(things); skip != 0; skip = bigSmart(things))
 		{
 			id += skip;
+			boolean remember = wanted.contains(id);
+			boolean pool = POOLS.contains(id);
 			int at = 0;
 			for (int next = smart(things); next != 0; next = smart(things))
 			{
@@ -168,7 +170,7 @@ public class GameMap
 				int t = at & 0xFFF;
 				if (at >> 12 == (bridge[t] ? 1 : 0))
 				{
-					place(id, how >> 2, how & 1, baseX + t / REGION_SIZE, baseY + t % REGION_SIZE);
+					place(id, remember, pool, how >> 2, how & 1, baseX + t / REGION_SIZE, baseY + t % REGION_SIZE);
 				}
 			}
 		}
@@ -184,9 +186,9 @@ public class GameMap
 		return width(id, 1 - turned);
 	}
 
-	private void place(int id, int shape, int turned, int x, int y)
+	private void place(int id, boolean remember, boolean pool, int shape, int turned, int x, int y)
 	{
-		if (wanted.contains(id))
+		if (remember)
 		{
 			found.add(id, x, y, width(id, turned), height(id, turned));
 		}
@@ -196,7 +198,6 @@ public class GameMap
 			return;
 		}
 		int solid = object(id) >> 16;
-		boolean pool = POOLS.contains(id);
 		if (!pool && (solid == NO || shape == 22 && solid != FLOOR))
 		{
 			return;
