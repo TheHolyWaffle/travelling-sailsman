@@ -1,5 +1,6 @@
 package com.travellingsailsman;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -10,7 +11,6 @@ import static org.mockito.Mockito.when;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
-import java.util.Arrays;
 import java.util.List;
 import net.runelite.api.CameraFocusableEntity;
 import net.runelite.api.IndexedObjectSet;
@@ -128,10 +128,10 @@ public class MinimapOverlayTest
 		IndexedObjectSet<WorldEntity> boats = TestCamera.set(List.of(boat));
 		when(boats.byIndex(5)).thenAnswer(i -> boat);
 		when(camera.top.worldEntities()).thenAnswer(i -> boats);
-		BufferedImage ashore = TestCamera.draw(overlay);
+		int[] ashore = TestCamera.pixels(overlay);
 		when(focus.getWorldView()).thenReturn(deck);
 		when(focus.getCameraFocus()).thenReturn(new LocalPoint(300, 300, 5));
-		assertTrue(Arrays.equals(TestCamera.pixels(ashore), TestCamera.pixels(TestCamera.draw(overlay))));
+		assertArrayEquals(ashore, TestCamera.pixels(overlay));
 	}
 
 	@Test
@@ -166,19 +166,19 @@ public class MinimapOverlayTest
 	@Test
 	public void drawsNothingWhenThereIsNothingToFollow()
 	{
-		assertFalse(TestCamera.isEmpty(TestCamera.draw(overlay)));
+		assertFalse(TestCamera.isEmpty(overlay));
 		when(config.showCourse()).thenReturn(false);
-		assertFalse("has its own setting", TestCamera.isEmpty(TestCamera.draw(overlay)));
+		assertFalse("has its own setting", TestCamera.isEmpty(overlay));
 		when(config.courseMinimap()).thenReturn(false);
-		assertTrue("turned off", TestCamera.isEmpty(TestCamera.draw(overlay)));
+		assertTrue("turned off", TestCamera.isEmpty(overlay));
 		when(config.courseMinimap()).thenReturn(true);
 		when(map.isHidden()).thenReturn(true);
-		assertTrue("no minimap", TestCamera.isEmpty(TestCamera.draw(overlay)));
+		assertTrue("no minimap", TestCamera.isEmpty(overlay));
 		when(map.isHidden()).thenReturn(false);
 		when(plugin.boatAsDrawn()).thenReturn(null);
-		assertTrue("ashore", TestCamera.isEmpty(TestCamera.draw(overlay)));
+		assertTrue("ashore", TestCamera.isEmpty(overlay));
 		sail();
 		when(plugin.getRoute()).thenReturn(Route.EMPTY);
-		assertTrue("no route", TestCamera.isEmpty(TestCamera.draw(overlay)));
+		assertTrue("no route", TestCamera.isEmpty(overlay));
 	}
 }

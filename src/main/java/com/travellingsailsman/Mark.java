@@ -6,7 +6,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
@@ -29,23 +28,19 @@ enum Mark
 	/** For the name next to it: softer than the mark. */
 	private final String textColor;
 
+	@Getter
+	@RequiredArgsConstructor
+	private abstract static class Sized implements Icon
+	{
+		private final int iconWidth;
+		private final int iconHeight;
+	}
+
 	/** The mark in the middle of an icon of this size. */
 	Icon icon(int width, int height)
 	{
-		return new Icon()
+		return new Sized(width, height)
 		{
-			@Override
-			public int getIconWidth()
-			{
-				return width;
-			}
-
-			@Override
-			public int getIconHeight()
-			{
-				return height;
-			}
-
 			@Override
 			public void paintIcon(Component c, Graphics g, int x, int y)
 			{
@@ -57,20 +52,8 @@ enum Mark
 	/** This icon faded, with the mark in its corner. */
 	Icon over(Icon icon)
 	{
-		return new Icon()
+		return new Sized(icon.getIconWidth(), icon.getIconHeight())
 		{
-			@Override
-			public int getIconWidth()
-			{
-				return icon.getIconWidth();
-			}
-
-			@Override
-			public int getIconHeight()
-			{
-				return icon.getIconHeight();
-			}
-
 			@Override
 			public void paintIcon(Component c, Graphics g, int x, int y)
 			{
@@ -87,8 +70,7 @@ enum Mark
 	{
 		Graphics2D g = (Graphics2D) graphics.create();
 		g.translate(x, y);
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+		Lines.smooth(g);
 		g.setColor(color);
 		if (this == CHARTED)
 		{

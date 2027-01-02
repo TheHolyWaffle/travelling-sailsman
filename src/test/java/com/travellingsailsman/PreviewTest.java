@@ -2,22 +2,36 @@ package com.travellingsailsman;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
+import javax.swing.JCheckBox;
+import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
+import net.runelite.api.Quest;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.laf.RuneLiteLAF;
 import org.junit.Test;
@@ -90,7 +104,7 @@ public class PreviewTest
 	public void progressBox() throws Exception
 	{
 		PlayerState p = TestWorld.maxed().build();
-		Route r = route(p, TestWorld.everything().excludedRegions(TestWorld.DATA.getRegions().values().stream().flatMap(m -> m.keySet().stream()).filter(s -> !s.equals("Strait of Khazard")).collect(Collectors.toSet())).build());
+		Route r = route(p, TestWorld.everything().excludedRegions(TestWorld.allBut("Strait of Khazard")).build());
 		int drink = 0;
 		while (r.getLegs().get(drink).getStop().getChart().getDrink() == null)
 		{
@@ -103,23 +117,23 @@ public class PreviewTest
 		box(g, 10, 10, r, new Progress(12, 69), "Board your boat at Port Khazard");
 		box(g, 235, 10, r, new Progress(12, 69), null);
 		box(g, 10, 210, new Route(r.getLegs().subList(drink, r.getLegs().size())), new Progress(48, 69), null);
-		Route bay = route(p, TestWorld.everything().excludedRegions(TestWorld.DATA.getRegions().values().stream().flatMap(m -> m.keySet().stream()).filter(s -> !s.equals("Bonus dives")).collect(Collectors.toSet())).build());
-		box(g, 235, 210, new Route(bay.getLegs().subList(0, bay.getLegs().size())), new Progress(48, 69), null);
+		Route bay = route(p, TestWorld.everything().excludedRegions(TestWorld.allBut("Bonus dives")).build());
+		box(g, 235, 210, bay, new Progress(48, 69), null);
 		box(g, 235, 400, Route.EMPTY, new Progress(69, 69), null);
 		save(out, "progress-box");
 	}
 
 	private static void box(Graphics2D g, int x, int y, Route r, Progress progress, String boarding)
 	{
-		TravellingSailsmanPlugin plugin = org.mockito.Mockito.mock(TravellingSailsmanPlugin.class);
-		org.mockito.Mockito.when(plugin.getRoute()).thenReturn(r);
-		org.mockito.Mockito.when(plugin.getProgress()).thenReturn(progress);
-		org.mockito.Mockito.when(plugin.getBoarding()).thenReturn(boarding);
-		org.mockito.Mockito.when(plugin.getSpeed()).thenReturn(2.5);
-		org.mockito.Mockito.when(plugin.step(org.mockito.ArgumentMatchers.any())).thenAnswer(i -> TestWorld.GUIDE.step(i.getArgument(0), TestWorld.DATA, true));
-		org.mockito.Mockito.when(plugin.missing(org.mockito.ArgumentMatchers.any())).thenAnswer(i -> TestWorld.GUIDE.missing(i.getArgument(0), TestWorld.DATA));
-		org.mockito.Mockito.when(plugin.getFinishedAt()).thenReturn(System.nanoTime());
-		TravellingSailsmanConfig config = org.mockito.Mockito.mock(TravellingSailsmanConfig.class, org.mockito.Mockito.CALLS_REAL_METHODS);
+		TravellingSailsmanPlugin plugin = mock(TravellingSailsmanPlugin.class);
+		when(plugin.getRoute()).thenReturn(r);
+		when(plugin.getProgress()).thenReturn(progress);
+		when(plugin.getBoarding()).thenReturn(boarding);
+		when(plugin.getSpeed()).thenReturn(2.5);
+		when(plugin.step(any())).thenAnswer(i -> TestWorld.GUIDE.step(i.getArgument(0), TestWorld.DATA, true));
+		when(plugin.missing(any())).thenAnswer(i -> TestWorld.GUIDE.missing(i.getArgument(0), TestWorld.DATA));
+		when(plugin.getFinishedAt()).thenReturn(System.nanoTime());
+		TravellingSailsmanConfig config = mock(TravellingSailsmanConfig.class, CALLS_REAL_METHODS);
 		Graphics2D at = (Graphics2D) g.create();
 		at.translate(x, y);
 		at.setFont(FontManager.getRunescapeFont());
@@ -150,60 +164,59 @@ public class PreviewTest
 	{
 		SwingUtilities.invokeAndWait(RuneLiteLAF::setup);
 		PlayerState p = TestWorld.maxed().level(63).boat(BoatSize.SLOOP).unsafe(Hazard.ICE.bit() | Hazard.CRYSTAL.bit())
-			.completed(TestWorld.DATA.getCharts().stream().map(Chart::getId).filter(i -> i % 7 == 0 || i < 30).collect(Collectors.toSet())).build();
+			.completed(TestWorld.ids(c -> c.getId() % 7 == 0 || c.getId() < 30)).build();
 		Set<String> northAndWest = Set.of("Northern Ocean", "Western Ocean");
 		Set<String> excluded = TestWorld.DATA.getRegions().entrySet().stream().filter(e -> northAndWest.contains(e.getKey())).flatMap(e -> e.getValue().keySet().stream()).collect(Collectors.toSet());
 		excluded.add("Soul Bay");
 		Filter f = TestWorld.everything().excludedRegions(excluded).build();
 		Route r = route(p, f);
-		Overview following = Overview.of(Overview.Status.FOLLOWING, p, f, TestWorld.DATA, r, 2.5, false, null, "Board your boat at Port Sarim", TestWorld.GUIDE, true);
+		Overview following = TestWorld.overview(Overview.Status.FOLLOWING, p, f, r, "Board your boat at Port Sarim");
 		assertTrue(following.getXp() > 5000);
 		assertEquals(r.charts(), following.getReady());
 		System.out.println("everything: " + Overview.xp(route(TestWorld.maxed().build(), TestWorld.everything().build()), TestWorld.maxed().build(), TestWorld.DATA) + " XP");
 		render(following, excluded, "panel-following");
 		Set<String> done = Set.of("Bay of Sarim", "Catherby Bay", "Dusk's Maw", "Misty Sea", "Sunset Bay");
-		PlayerState some = TestWorld.maxed().completed(TestWorld.DATA.getCharts().stream().filter(c -> done.contains(c.getGroup()) || c.getId() == 77).map(Chart::getId).collect(Collectors.toSet())).build();
-		Set<String> none = TestWorld.DATA.getRegions().values().stream().flatMap(m -> m.keySet().stream()).collect(Collectors.toSet());
-		render(Overview.of(Overview.Status.READY, some, TestWorld.everything().build(), TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), none, "panel-tree", "Ardent Ocean", "Arrow Passage");
+		PlayerState some = TestWorld.maxed().completed(TestWorld.ids(c -> done.contains(c.getGroup()) || c.getId() == 77)).build();
+		Set<String> none = TestWorld.allBut();
+		render(TestWorld.overview(some, TestWorld.everything().build()), none, "panel-tree", "Ardent Ocean", "Arrow Passage");
 		Set<String> north = Set.copyOf(TestWorld.DATA.getRegions().get("Northern Ocean").keySet());
 		Set<String> notNorth = none.stream().filter(x -> !north.contains(x) && !x.equals("The Storm Tempor") && !x.equals("Porth Gwenith")).collect(Collectors.toSet());
 		Filter mixed = TestWorld.everything().excludedRegions(notNorth).build();
-		render(Overview.of(Overview.Status.READY, TestWorld.maxed().unsafe(Hazard.ALL).build(), mixed, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), notNorth, "panel-upgrades", "+need");
-		render(Overview.of(Overview.Status.READY, TestWorld.maxed().unsafe(Hazard.ALL).gearKnown(false).boat(null).build(), mixed, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), notNorth, "panel-unseen");
-		PlayerState novice = TestWorld.maxed().level(30).finished(java.util.EnumSet.of(net.runelite.api.Quest.PANDEMONIUM)).conchAccess(false).unsafe(Hazard.ALL).build();
-		render(Overview.of(Overview.Status.READY, novice, TestWorld.everything().build(), TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), Set.of(), "panel-locked");
+		render(TestWorld.overview(TestWorld.maxed().unsafe(Hazard.ALL).build(), mixed), notNorth, "panel-upgrades", "+need");
+		render(TestWorld.overview(TestWorld.maxed().unsafe(Hazard.ALL).gearKnown(false).boat(null).build(), mixed), notNorth, "panel-unseen");
+		PlayerState novice = TestWorld.maxed().level(30).finished(EnumSet.of(Quest.PANDEMONIUM)).conchAccess(false).unsafe(Hazard.ALL).build();
+		render(TestWorld.overview(novice, TestWorld.everything().build()), Set.of(), "panel-locked");
 		PlayerState skiff = TestWorld.maxed().boat(BoatSize.SKIFF).slot(2).dock(TestWorld.DATA.getDocks().get(1)).spare(new Boat(1, BoatSize.RAFT, Boat.CAPSIZED, Hazard.ALL)).build();
-		Set<String> raftSeas = none.stream().filter(x -> !Set.of("Grandroot Bay", "Kannski Tides").contains(x)).collect(Collectors.toSet());
+		Set<String> raftSeas = TestWorld.allBut("Grandroot Bay", "Kannski Tides");
 		Filter raftTrip = TestWorld.everything().excludedRegions(raftSeas).build();
 		RoutePlanner planner = TestWorld.PLANNER;
 		List<Stop> order = TestWorld.order(planner, PlayerState.PORT_SARIM, TestWorld.stops(skiff, c -> raftTrip.check(c, skiff) == null), skiff, false);
-		render(Overview.of(Overview.Status.FOLLOWING, skiff, raftTrip, TestWorld.DATA, planner.build(PlayerState.PORT_SARIM, order, skiff), 2.5, false, null, null, TestWorld.GUIDE, true), raftSeas, "panel-switch");
-		render(Overview.of(Overview.Status.LOGGED_OUT, null, f, TestWorld.DATA, Route.EMPTY, 2.5, false, null, null, TestWorld.GUIDE, true), Set.of(), "panel-logged-out");
+		render(TestWorld.overview(Overview.Status.FOLLOWING, skiff, raftTrip, planner.build(PlayerState.PORT_SARIM, order, skiff), null), raftSeas, "panel-switch");
+		render(TestWorld.overview(Overview.Status.LOGGED_OUT, null, f, Route.EMPTY, null), Set.of(), "panel-logged-out");
 	}
 
 	private static void render(Overview o, Set<String> excluded, String name, String... open) throws Exception
 	{
 		List<String> opened = List.of(open);
-		PanelActions actions = org.mockito.Mockito.mock(PanelActions.class);
+		PanelActions actions = mock(PanelActions.class);
 		Selection[] selection = {new Selection(excluded, Set.of())};
-		org.mockito.Mockito.when(actions.selection()).thenAnswer(i -> selection[0]);
-		org.mockito.Mockito.doAnswer(i -> selection[0] = i.getArgument(0)).when(actions).select(org.mockito.ArgumentMatchers.any());
-		org.mockito.Mockito.when(actions.excludedTypes()).thenReturn(excluded.isEmpty() ? Set.of() : Set.of(ChartType.GENERIC));
+		when(actions.selection()).thenAnswer(i -> selection[0]);
+		doAnswer(i -> selection[0] = i.getArgument(0)).when(actions).select(any());
+		when(actions.excludedTypes()).thenReturn(excluded.isEmpty() ? Set.of() : Set.of(ChartType.GENERIC));
 		BufferedImage[] out = new BufferedImage[1];
 		SwingUtilities.invokeAndWait(() ->
 		{
 			TravellingSailsmanPanel panel = new TravellingSailsmanPanel(actions, id -> icon(id));
 			panel.show(TestWorld.DATA);
 			panel.update(o);
-			opened.stream().filter(row -> !row.equals("+need")).forEach(row -> press(panel, row));
+			opened.stream().filter(row -> !row.equals("+need")).forEach(row -> open(panel, row));
 			if (opened.contains("+need"))
 			{
-				java.awt.Component head = label(panel, "need an adamant keel");
-				head.getMouseListeners()[head.getMouseListeners().length - 1].mousePressed(new java.awt.event.MouseEvent(head, 0, 0, 0, 1, 1, 1, false));
+				press(label(panel, "need an adamant keel"));
 			}
 			if (opened.contains("Arrow Passage"))
 			{
-				find(panel, "Banana Daiquiri").ifPresent(b -> ((javax.swing.JCheckBox) b).doClick());
+				find(panel, "Banana Daiquiri").ifPresent(b -> ((JCheckBox) b).doClick());
 			}
 			Dimension d = new Dimension(225, panel.getPreferredSize().height);
 			panel.setSize(d);
@@ -218,24 +231,28 @@ public class PreviewTest
 	}
 
 	/** Opens the row with this name. */
-	private static void press(java.awt.Container panel, String name)
+	private static void open(Container panel, String name)
 	{
-		java.awt.Container row = find(panel, name).get().getParent();
-		java.awt.Component arrow = ((java.awt.BorderLayout) row.getLayout()).getLayoutComponent(java.awt.BorderLayout.WEST);
-		for (java.awt.event.MouseListener l : arrow.getMouseListeners())
+		Container row = find(panel, name).get().getParent();
+		press(((BorderLayout) row.getLayout()).getLayoutComponent(BorderLayout.WEST));
+	}
+
+	private static void press(Component c)
+	{
+		for (MouseListener l : c.getMouseListeners())
 		{
-			l.mousePressed(new java.awt.event.MouseEvent(arrow, 0, 0, 0, 1, 1, 1, false));
+			l.mousePressed(new MouseEvent(c, 0, 0, 0, 1, 1, 1, false));
 		}
 	}
 
-	private static java.awt.Component label(java.awt.Container in, String text)
+	private static Component label(Container in, String text)
 	{
-		return TestWorld.components(in).filter(c -> c instanceof javax.swing.JLabel && String.valueOf(((javax.swing.JLabel) c).getText()).contains(text)).findFirst().get();
+		return TestWorld.components(in).filter(c -> c instanceof JLabel && String.valueOf(((JLabel) c).getText()).contains(text)).findFirst().get();
 	}
 
-	private static java.util.Optional<java.awt.Component> find(java.awt.Container in, String name)
+	private static Optional<Component> find(Container in, String name)
 	{
-		return TestWorld.components(in).filter(c -> c instanceof javax.swing.JCheckBox && ((javax.swing.JCheckBox) c).getText().startsWith(name)).findFirst();
+		return TestWorld.components(in).filter(c -> c instanceof JCheckBox && ((JCheckBox) c).getText().startsWith(name)).findFirst();
 	}
 
 	private static BufferedImage icon(int id)
@@ -247,14 +264,14 @@ public class PreviewTest
 		return i;
 	}
 
-	private static void layout(java.awt.Container c)
+	private static void layout(Container c)
 	{
 		c.doLayout();
-		for (java.awt.Component child : c.getComponents())
+		for (Component child : c.getComponents())
 		{
-			if (child instanceof java.awt.Container)
+			if (child instanceof Container)
 			{
-				layout((java.awt.Container) child);
+				layout((Container) child);
 			}
 		}
 	}

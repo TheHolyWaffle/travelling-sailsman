@@ -237,7 +237,7 @@ class ChartData
 			Chart c = new Chart(id, f[NAME], type, location, point(f[THEN], f[THEN + 1]), boat, level, ocean, group,
 				(second == null ? sea : second).text(SailingSea.COL_NAME), hazard, upgrades.get(hazard),
 				limited ? BoatSize.valueOf(f[BOAT].toUpperCase()) : null, limited && Character.isUpperCase(f[BOAT].charAt(0)),
-				FIRST_FLAG + id, type.isNpc() ? -1 : thing, type.isNpc() ? thing : -1, at.getWidth(), at.getHeight(), port,
+				FIRST_FLAG + id, type.isNpc() ? -1 : thing, type.isNpc() ? thing : -1, at.getWidth(), at.getHeight(), drink, port,
 				type.place(task.text(SailingChartingCore.COL_HINT)), f.length > ANSWER ? f[ANSWER] : "");
 			charts.add(c);
 			byId.put(id, c);
@@ -368,25 +368,13 @@ class ChartData
 		{
 			return Set.of(ItemID.SAILING_CHARTING_WEATHER_STATION_EMPTY);
 		}
-		if (stop.getKind() == Stop.Kind.DUCK)
-		{
-			return Set.of(ItemID.SAILING_CHARTING_CURRENT_DUCK);
-		}
-		if (stop.getKind() != Stop.Kind.CHART)
+		if (stop.isSwitch() || stop.getKind() == Stop.Kind.DUCK_END)
 		{
 			return Set.of();
 		}
-		switch (stop.getChart().getType())
-		{
-			case SPYGLASS:
-				return Set.of(ItemID.SAILING_CHARTING_SPYGLASS);
-			case DRINK_CRATE:
-				return bottles.get(stop.getChart().getId());
-			case MERMAID_GUIDE:
-				return Set.of(ItemID.HUNDRED_PIRATE_DIVING_HELMET, ItemID.HUNDRED_PIRATE_DIVING_BACKPACK, ItemID.MEDALLION_OF_THE_DEEP);
-			default:
-				return Set.of();
-		}
+		Chart c = stop.getChart();
+		Tool tool = Tool.of(c.getType());
+		return c.getType() == ChartType.DRINK_CRATE ? bottles.get(c.getId()) : tool == null ? Set.of() : tool.items();
 	}
 
 	private static int number(String cell)

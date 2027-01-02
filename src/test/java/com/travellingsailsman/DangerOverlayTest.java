@@ -60,6 +60,6 @@ public class DangerOverlayTest
 	public void showsNothingAshore()
 	{
 		when(plugin.isAboard()).thenReturn(false);
-		assertTrue(TestCamera.isEmpty(TestCamera.draw(overlay)));
+		assertTrue(TestCamera.isEmpty(overlay));
 	}
 }

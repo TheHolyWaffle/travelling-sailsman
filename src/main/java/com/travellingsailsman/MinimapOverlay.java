@@ -1,12 +1,10 @@
 package com.travellingsailsman;
 
 import com.google.common.collect.ImmutableMap;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
@@ -18,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.CameraFocusableEntity;
 import net.runelite.api.Client;
 import net.runelite.api.Perspective;
@@ -32,13 +31,13 @@ import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
-import net.runelite.client.util.ColorUtil;
 
 /** Draws the line to sail on the minimap. */
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 class MinimapOverlay extends Overlay
 {
-	private static final Stroke CASING = new BasicStroke(3.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-	private static final Stroke LINE = new BasicStroke(1.75f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+	private static final Stroke CASING = Lines.round(3.5f);
+	private static final Stroke LINE = Lines.round(1.75f);
 	/** How far past the next stop to draw, in tiles; zoomed out, the minimap doesn't show more than this. */
 	private static final double AHEAD = 100;
 	/** The minimap in each layout of the game, and the picture of which part of it can be seen. */
@@ -54,13 +53,7 @@ class MinimapOverlay extends Overlay
 	/** The part that can be seen, around its middle, by mask. */
 	private final Map<Integer, Shape> shapes = new HashMap<>();
 
-	@Inject
-	MinimapOverlay(Client client, TravellingSailsmanPlugin plugin, TravellingSailsmanConfig config, SpriteManager sprites)
 	{
-		this.client = client;
-		this.plugin = plugin;
-		this.config = config;
-		this.sprites = sprites;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
 		setPriority(PRIORITY_LOW);
@@ -90,8 +83,7 @@ class MinimapOverlay extends Overlay
 				Point at = map.getCanvasLocation();
 				g.translate(at.getX() + map.getWidth() / 2, at.getY() + map.getHeight() / 2);
 				g.clip(shape(e.getValue(), map));
-				g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-				g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+				Lines.smooth(g);
 				draw(g, legs, boat, turned(top, middle));
 				g.dispose();
 				break;
@@ -113,12 +105,7 @@ class MinimapOverlay extends Overlay
 			}
 			Shape line = onMap.createTransformedShape(course.after(from).shape());
 			Color color = i == 0 ? config.nextColor() : config.routeColor();
-			g.setColor(ColorUtil.colorWithAlpha(Color.BLACK, color.getAlpha() * 120 / 255));
-			g.setStroke(CASING);
-			g.draw(line);
-			g.setColor(color);
-			g.setStroke(LINE);
-			g.draw(line);
+			Lines.draw(g, line, CASING, color.getAlpha() * 120 / 255, LINE, color);
 		}
 	}
 

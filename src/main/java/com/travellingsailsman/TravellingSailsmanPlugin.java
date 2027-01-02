@@ -1,5 +1,7 @@
 package com.travellingsailsman;
 
+import com.google.common.collect.ArrayListMultimap;
+import com.google.common.collect.ListMultimap;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
@@ -15,6 +17,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.inject.Inject;
@@ -72,6 +76,7 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.ImageUtil;
 
@@ -139,8 +144,8 @@ public class TravellingSailsmanPlugin extends Plugin
 	@Getter private final Map<Chart, GameObject> objects = new ConcurrentHashMap<>();
 	@Getter private final Map<Chart, NPC> npcs = new ConcurrentHashMap<>();
 
-	private final Map<Integer, List<Chart>> byObject = new HashMap<>();
-	private final Map<Integer, List<Chart>> byNpc = new HashMap<>();
+	private final ListMultimap<Integer, Chart> byObject = ArrayListMultimap.create();
+	private final ListMultimap<Integer, Chart> byNpc = ArrayListMultimap.create();
 	private final AtomicInteger generation = new AtomicInteger();
 	private ExecutorService worker;
 	/** These are null until the game's files have been read. */
@@ -211,14 +216,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		BufferedImage icon = ImageUtil.loadImageResource(TravellingSailsmanPlugin.class, "icon.png");
 		button = NavigationButton.builder().tooltip("Travelling Sailsman").icon(icon).priority(8).panel(panel).build();
 		toolbar.addNavigation(button);
-		overlayManager.add(mapOverlay);
-		overlayManager.add(sceneOverlay);
-		overlayManager.add(nextStopOverlay);
-		overlayManager.add(dangerOverlay);
-		overlayManager.add(courseOverlay);
-		overlayManager.add(minimapOverlay);
-		overlayManager.add(itemOverlay);
-		overlayManager.add(dialogOverlay);
+		overlays().forEach(overlayManager::add);
 		clientThread.invokeLater(() ->
 		{
 			if (client.getGameState() == GameState.LOGGED_IN)
@@ -230,6 +228,11 @@ public class TravellingSailsmanPlugin extends Plugin
 		});
 		// after that message, because this can replace it right away
 		readGame(worker);
+	}
+
+	private List<Overlay> overlays()
+	{
+		return List.of(mapOverlay, sceneOverlay, nextStopOverlay, dangerOverlay, courseOverlay, minimapOverlay, itemOverlay, dialogOverlay);
 	}
 
 	/** Where the planning is done; tests do it themselves, so they don't have to wait. */
@@ -317,7 +320,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		this.planner = planner;
 		for (Chart c : data.getCharts())
 		{
-			(c.getObjectId() > 0 ? byObject : byNpc).computeIfAbsent(Math.max(c.getObjectId(), c.getNpcId()), k -> new ArrayList<>()).add(c);
+			(c.getObjectId() > 0 ? byObject : byNpc).put(Math.max(c.getObjectId(), c.getNpcId()), c);
 		}
 		Arrays.stream(ChartType.values()).map(ChartType::getQuest).forEach(quests::add);
 		data.getDocks().values().stream().map(Dock::getQuest).filter(Objects::nonNull).forEach(quests::add);
@@ -368,14 +371,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		generation.incrementAndGet();
 		ExecutorService worker = this.worker;
 		toolbar.removeNavigation(button);
-		overlayManager.remove(mapOverlay);
-		overlayManager.remove(sceneOverlay);
-		overlayManager.remove(nextStopOverlay);
-		overlayManager.remove(dangerOverlay);
-		overlayManager.remove(courseOverlay);
-		overlayManager.remove(minimapOverlay);
-		overlayManager.remove(itemOverlay);
-		overlayManager.remove(dialogOverlay);
+		overlays().forEach(overlayManager::remove);
 		// a game tick may be using all of this right now, or ask for more work until then
 		clientThread.invoke(() ->
 		{
@@ -536,24 +532,11 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		Filter filter = filter();
 		PlayerState p = player;
-		List<Stop> stops = new ArrayList<>();
-		if (warm)
-		{
-			// keep what is left of the current order, then add whatever step went missing, e.g. after losing a station
-			Set<Chart> charts = route.chartList().filter(c -> filter.check(c, p) == null).collect(Collectors.toCollection(LinkedHashSet::new));
-			Set<Stop> wanted = charts.stream().flatMap(c -> Stop.of(c, stage(c), p).stream()).collect(Collectors.toCollection(LinkedHashSet::new));
-			route.getLegs().stream().map(Route.Leg::getStop).filter(wanted::remove).forEach(stops::add);
-			boolean complete = wanted.isEmpty();
-			if (!complete)
-			{
-				stops.clear();
-				charts.forEach(c -> stops.addAll(Stop.of(c, stage(c), p)));
-			}
-		}
-		else
-		{
-			data.getCharts().stream().filter(c -> filter.check(c, p) == null).forEach(c -> stops.addAll(Stop.of(c, stage(c), p)));
-		}
+		Set<Stop> wanted = (warm ? route.chartList() : data.getCharts().stream()).filter(c -> filter.check(c, p) == null)
+			.flatMap(c -> Stop.of(c, stage(c), p).stream()).collect(Collectors.toCollection(LinkedHashSet::new));
+		List<Stop> current = route.stops().filter(wanted::contains).collect(Collectors.toList());
+		// keep the current order, unless a step went missing, e.g. after losing a station
+		List<Stop> stops = warm && current.size() == wanted.size() ? current : new ArrayList<>(wanted);
 		if (stops.isEmpty())
 		{
 			message = "No charts match your filters";
@@ -593,28 +576,25 @@ public class TravellingSailsmanPlugin extends Plugin
 				}
 			});
 			Route planned = planner.build(start, order, p);
-			clientThread.invoke(() ->
+			onClientThread(id, () ->
 			{
-				if (id == generation.get())
+				planning = false;
+				drawnFrom = start;
+				expected = start;
+				if (!warm)
 				{
-					planning = false;
-					drawnFrom = start;
-					expected = start;
-					if (!warm)
-					{
-						// planning again halfway keeps the progress so far
-						goals.retainAll(player.getCompleted());
-						stops.forEach(s -> goals.add(s.getChart().getId()));
-					}
-					Route.Leg old = route.next();
-					// keep showing the line until there is a new one
-					setRoute(old == null || planned.isEmpty() || !old.getStop().equals(planned.next().getStop()) ? planned : planned.withNext(planned.next().withCourse(old.getCourse())));
-					laidFor = null;
-					layCourse();
-					// something may have been charted while planning
-					dirty = true;
-					publish();
+					// planning again halfway keeps the progress so far
+					goals.retainAll(player.getCompleted());
+					stops.forEach(s -> goals.add(s.getChart().getId()));
 				}
+				Route.Leg old = route.next();
+				// keep showing the line until there is a new one
+				setRoute(old == null || !old.getStop().equals(planned.nextStop()) ? planned : planned.withNext(planned.next().withCourse(old.getCourse())));
+				laidFor = null;
+				layCourse();
+				// something may have been charted while planning
+				dirty = true;
+				publish();
 			});
 		}, id, () ->
 		{
@@ -625,7 +605,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		publish();
 	}
 
-	/** @param failed what to do on the client thread when that went wrong, unless it was stopped or replaced by a newer plan */
+	/** @param failed what to do on the client thread when that went wrong */
 	private void submit(Runnable task, int id, Runnable failed)
 	{
 		worker.execute(() ->
@@ -640,13 +620,19 @@ public class TravellingSailsmanPlugin extends Plugin
 			catch (RuntimeException e)
 			{
 				log.warn("Route planning failed", e);
-				clientThread.invoke(() ->
-				{
-					if (id == generation.get())
-					{
-						failed.run();
-					}
-				});
+				onClientThread(id, failed);
+			}
+		});
+	}
+
+	/** Unless the plan this belongs to was stopped or replaced by a newer one. */
+	private void onClientThread(int id, Runnable task)
+	{
+		clientThread.invoke(() ->
+		{
+			if (id == generation.get())
+			{
+				task.run();
 			}
 		});
 	}
@@ -680,9 +666,9 @@ public class TravellingSailsmanPlugin extends Plugin
 			Stop s = leg.getStop();
 			if (s.isSwitch())
 			{
-				boolean boarded = !s.getSwap().isBack() && player.getAway() != null && player.getAway().getSlot() == s.getSwap().getBoat().getSlot();
-				boolean needed = s.getSwap().isBack() ? trip : !boarded && hasCharts(leg, skipped);
-				trip = !s.getSwap().isBack() && (needed || boarded);
+				boolean boarded = s.isOutward() && player.getAway() != null && player.getAway().getSlot() == s.getSwap().getBoat().getSlot();
+				boolean needed = s.isOutward() ? !boarded && hasCharts(s, skipped) : trip;
+				trip = s.isOutward() && (needed || boarded);
 				if (needed)
 				{
 					left.add(leg);
@@ -719,7 +705,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		Route rest = new Route(left);
 		// a lost station has to be collected again
-		Set<Stop> have = left.stream().map(Route.Leg::getStop).collect(Collectors.toSet());
+		Set<Stop> have = rest.stops().collect(Collectors.toSet());
 		broken |= rest.chartList().anyMatch(c -> !have.containsAll(Stop.of(c, stage(c), player)));
 		broken |= !hasBoats(rest);
 		if (!changed && !broken)
@@ -739,21 +725,15 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		if (!inOrder)
 		{
-			relay(planner -> planner.build(start(), left.stream().map(Route.Leg::getStop).collect(Collectors.toList()), player));
+			relay(planner -> planner.build(start(), rest.stops().collect(Collectors.toList()), player));
 		}
 		drawnFrom = null;
 	}
 
-	private static boolean isOutward(Stop s)
-	{
-		return s.isSwitch() && !s.getSwap().isBack();
-	}
-
 	/** Whether there is still something to chart on the trip that starts with this change of boats. */
-	private boolean hasCharts(Route.Leg change, Set<Integer> skipped)
+	private boolean hasCharts(Stop change, Set<Integer> skipped)
 	{
-		List<Route.Leg> legs = route.getLegs();
-		return legs.subList(legs.indexOf(change) + 1, legs.size()).stream().map(Route.Leg::getStop).takeWhile(s -> !s.isSwitch())
+		return route.stops().dropWhile(s -> s != change).skip(1).takeWhile(s -> !s.isSwitch())
 			.anyMatch(s -> !player.getCompleted().contains(s.getChart().getId()) && !skipped.contains(s.getChart().getId()));
 	}
 
@@ -767,7 +747,7 @@ public class TravellingSailsmanPlugin extends Plugin
 			if (s.isSwitch())
 			{
 				Boat boat = s.getSwap().getBoat();
-				trip = isOutward(s);
+				trip = s.isOutward();
 				if (trip && player.getSpares().stream().noneMatch(b -> b.getSlot() == boat.getSlot() && b.getPort() == boat.getPort()))
 				{
 					return false;
@@ -782,7 +762,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	}
 
 	/** Redraws the course from where the boat is now. */
-	private void relay(java.util.function.Function<RoutePlanner, Route> work)
+	private void relay(Function<RoutePlanner, Route> work)
 	{
 		RoutePlanner planner = this.planner;
 		if (relaying == generation.get() || planning || planner == null)
@@ -795,12 +775,8 @@ public class TravellingSailsmanPlugin extends Plugin
 		submit(() ->
 		{
 			Route drawn = work.apply(planner);
-			clientThread.invoke(() ->
+			onClientThread(id, () ->
 			{
-				if (id != generation.get())
-				{
-					return;
-				}
 				relaying = -1;
 				if (before == route)
 				{
@@ -835,7 +811,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		if (config.hintArrow())
 		{
-			Stop next = route.next().getStop();
+			Stop next = route.nextStop();
 			WorldPoint target = next.getTarget();
 			WorldPoint spot = !mooredFor(next) ? boardingSpot() : next.isSwitch() ? next.getSwap().getSpot() : target;
 			client.setHintArrow(spot == null ? target : spot);
@@ -880,14 +856,10 @@ public class TravellingSailsmanPlugin extends Plugin
 		submit(() ->
 		{
 			List<Route.Leg> drawn = pilot.chart(before, anew ? from : null, how, () -> id != generation.get()).getLegs();
-			clientThread.invoke(() ->
+			onClientThread(id, () ->
 			{
-				if (id != generation.get())
-				{
-					return;
-				}
 				laying = -1;
-				if (route.isEmpty() || !route.next().getStop().equals(drawn.get(0).getStop()))
+				if (!drawn.get(0).getStop().equals(route.nextStop()))
 				{
 					// done with that one in the meantime
 					return;
@@ -954,7 +926,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			return null;
 		}
-		Stop next = route.next().getStop();
+		Stop next = route.nextStop();
 		if (mooredFor(next))
 		{
 			return next.isSwitch() ? next.getSwap().getSpot() : next.getChart().getLocation();
@@ -1127,18 +1099,37 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 	}
 
+	/** Null when nothing was remembered for this character. */
+	private String recall(String key)
+	{
+		return configManager.getRSProfileConfiguration(TravellingSailsmanConfig.GROUP, key);
+	}
+
+	/** @param value null to forget it */
+	private void remember(String key, Object value)
+	{
+		if (value == null)
+		{
+			configManager.unsetRSProfileConfiguration(TravellingSailsmanConfig.GROUP, key);
+		}
+		else
+		{
+			configManager.setRSProfileConfiguration(TravellingSailsmanConfig.GROUP, key, value);
+		}
+	}
+
 	/** Remembers the gear of the boat the player is on: missing gear in the low bits and the boat type above them. */
 	private void recordGear()
 	{
-		String old = configManager.getRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY);
+		String old = recall(GEAR_KEY);
 		if (old != null)
 		{
 			// from before gear was kept for every boat
 			if (savedGear(lastBoarded()) < 0)
 			{
-				configManager.setRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY + lastBoarded(), old);
+				remember(GEAR_KEY + lastBoarded(), old);
 			}
-			configManager.unsetRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY);
+			remember(GEAR_KEY, null);
 		}
 		if (client.getVarbitValue(VarbitID.SAILING_BOARDED_BOAT) == 0)
 		{
@@ -1152,13 +1143,13 @@ public class TravellingSailsmanPlugin extends Plugin
 				gear |= h.bit();
 			}
 		}
-		configManager.setRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY + lastBoarded(), String.valueOf(gear));
+		remember(GEAR_KEY + lastBoarded(), gear);
 	}
 
 	/** What was remembered about the boat in this slot, or -1 if it was never seen. */
 	private int savedGear(int slot)
 	{
-		String saved = configManager.getRSProfileConfiguration(TravellingSailsmanConfig.GROUP, GEAR_KEY + slot);
+		String saved = recall(GEAR_KEY + slot);
 		return saved == null ? -1 : Integer.parseInt(saved);
 	}
 
@@ -1188,18 +1179,9 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			return;
 		}
-		home = 0;
-		away = 0;
-		for (Route.Leg leg : route.getLegs())
-		{
-			Stop s = leg.getStop();
-			if (isOutward(s) && s.getSwap().getBoat().getSlot() == last)
-			{
-				home = s.getSwap().getFrom();
-				away = last;
-				return;
-			}
-		}
+		Optional<Swap> trip = route.stops().filter(Stop::isOutward).map(Stop::getSwap).filter(s -> s.getBoat().getSlot() == last).findFirst();
+		home = trip.map(Swap::getFrom).orElse(0);
+		away = trip.isPresent() ? last : 0;
 	}
 
 	/** The player is out with another boat, and it still floats. */
@@ -1349,11 +1331,7 @@ public class TravellingSailsmanPlugin extends Plugin
 
 	private String boardingHint()
 	{
-		if (aboard || route.isEmpty())
-		{
-			return null;
-		}
-		if (mooredFor(route.next().getStop()))
+		if (aboard || route.isEmpty() || mooredFor(route.nextStop()))
 		{
 			return null;
 		}
@@ -1399,10 +1377,6 @@ public class TravellingSailsmanPlugin extends Plugin
 		String hint = boardingHint();
 		boolean moved = !Objects.equals(hint, boarding);
 		boarding = hint;
-		if (changedItems && !dirty && !boarded && !moved)
-		{
-			publish();
-		}
 		if (dirty || boarded || moved)
 		{
 			refreshPlayer();
@@ -1411,6 +1385,10 @@ public class TravellingSailsmanPlugin extends Plugin
 			{
 				plan(true);
 			}
+			publish();
+		}
+		else if (changedItems)
+		{
 			publish();
 		}
 		if (aboard && !route.isEmpty() && player != null && (drawnFrom == null || drawnFrom.distanceTo2D(boat) >= 6) && relaying != generation.get() && !planning)
@@ -1442,7 +1420,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	{
 		ItemContainer c = client.getItemContainer(container);
 		return c == null ? Set.of() : Arrays.stream(c.getItems()).map(Item::getId)
-			.filter(id -> Tool.ITEMS.contains(id) || data.isBottle(id)).collect(Collectors.toSet());
+			.filter(id -> Tool.isTool(id) || data.isBottle(id)).collect(Collectors.toSet());
 	}
 
 	/** What to do at this stop, given what the player has. */
@@ -1462,7 +1440,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			return Set.of();
 		}
-		Stop next = route.next().getStop();
+		Stop next = route.nextStop();
 		// once taken from the crate, a bottle can be drunk anywhere
 		return !next.isSwitch() && (next.getChart().getType() == ChartType.DRINK_CRATE || inReach(next)) ? data.itemsFor(next) : Set.of();
 	}
@@ -1491,7 +1469,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			return null;
 		}
-		Stop next = route.next().getStop();
+		Stop next = route.nextStop();
 		Dock dock = data.dockFor(next);
 		LocalPoint at = dock == null ? null : LocalPoint.fromWorld(top, dock.getGangplank().getX(), dock.getGangplank().getY());
 		if (at == null)
@@ -1603,21 +1581,14 @@ public class TravellingSailsmanPlugin extends Plugin
 		else if (station == null)
 		{
 			station = nearest(ChartType.WEATHER);
-			Stop next = route.isEmpty() ? null : route.next().getStop();
+			Stop next = route.nextStop();
 			if (station == null && next != null && next.getKind() == Stop.Kind.COLLECT)
 			{
 				station = next.getChart();
 			}
 		}
 		stationStage = stage;
-		if (station == null)
-		{
-			configManager.unsetRSProfileConfiguration(TravellingSailsmanConfig.GROUP, STATION_KEY);
-		}
-		else
-		{
-			configManager.setRSProfileConfiguration(TravellingSailsmanConfig.GROUP, STATION_KEY, station.getId());
-		}
+		remember(STATION_KEY, station == null ? null : station.getId());
 		dirty = true;
 	}
 
@@ -1632,7 +1603,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	/** A station can stay in the inventory between sessions; its chart is remembered in the profile. */
 	private void restoreStation()
 	{
-		String saved = configManager.getRSProfileConfiguration(TravellingSailsmanConfig.GROUP, STATION_KEY);
+		String saved = recall(STATION_KEY);
 		Stop.Stage stage = stationStage(client.getItemContainer(InventoryID.INV));
 		station = saved == null ? null : data.getChart(Integer.parseInt(saved));
 		if (station != null)
@@ -1666,9 +1637,9 @@ public class TravellingSailsmanPlugin extends Plugin
 		WorldEntity boat = boatEntity();
 		objects.forEach((c, o) -> logReach(c, o.sizeX() + "x" + o.sizeY(), o.getLocalLocation(), me, boat, said));
 		npcs.forEach((c, n) -> logReach(c, "npc", n.getLocalLocation(), me, boat, said));
-		if (!route.isEmpty() && route.next().getStop().isSpot())
+		Stop next = route.nextStop();
+		if (next != null && next.isSpot())
 		{
-			Stop next = route.next().getStop();
 			LocalPoint spot = LocalPoint.fromWorld(client.getTopLevelWorldView(), next.getTarget());
 			if (spot != null)
 			{
@@ -1695,20 +1666,17 @@ public class TravellingSailsmanPlugin extends Plugin
 	/** The chart of this type the player must be working on, going by where they are. */
 	private Chart nearest(ChartType type)
 	{
-		WorldPoint here = locateBoat();
-		if (here == null)
-		{
-			here = client.getLocalPlayer() == null ? null : client.getLocalPlayer().getWorldLocation();
-		}
-		if (here == null)
-		{
-			return null;
-		}
-		WorldPoint at = here;
-		return data.getCharts().stream()
-			.filter(c -> c.getType() == type && client.getVarbitValue(c.getVarbit()) == 0 && c.getLocation().distanceTo2D(at) < 40)
-			.min(Comparator.comparingInt(c -> c.getLocation().distanceTo2D(at)))
-			.orElse(null);
+		WorldPoint boat = locateBoat();
+		Player me = client.getLocalPlayer();
+		WorldPoint at = boat != null ? boat : me == null ? null : me.getWorldLocation();
+		return at == null ? null
+			: closest(data.getCharts().stream().filter(c -> c.getType() == type && client.getVarbitValue(c.getVarbit()) == 0), at, 39).orElse(null);
+	}
+
+	/** @param within the most tiles it can be away */
+	private static Optional<Chart> closest(Stream<Chart> charts, WorldPoint at, int within)
+	{
+		return charts.filter(c -> c.getLocation().distanceTo2D(at) <= within).min(Comparator.comparingInt(c -> c.getLocation().distanceTo2D(at)));
 	}
 
 	// ---- objects to highlight ----
@@ -1737,24 +1705,16 @@ public class TravellingSailsmanPlugin extends Plugin
 		npcs.values().remove(e.getNpc());
 	}
 
+	// several charts share the same object, so the location decides which one it is
+
 	private void track(GameObject o)
 	{
-		match(byObject.get(o.getId()), o.getWorldLocation(), c -> objects.put(c, o));
+		closest(byObject.get(o.getId()).stream(), o.getWorldLocation(), 10).ifPresent(c -> objects.put(c, o));
 	}
 
 	private void track(NPC n)
 	{
-		match(byNpc.get(n.getId()), n.getWorldLocation(), c -> npcs.put(c, n));
-	}
-
-	/** Several charts share the same object, so the location decides which one it is. */
-	private static void match(List<Chart> candidates, WorldPoint at, java.util.function.Consumer<Chart> found)
-	{
-		if (candidates != null)
-		{
-			candidates.stream().filter(c -> c.getLocation().distanceTo2D(at) <= 10)
-				.min(Comparator.comparingInt(c -> c.getLocation().distanceTo2D(at))).ifPresent(found);
-		}
+		closest(byNpc.get(n.getId()).stream(), n.getWorldLocation(), 10).ifPresent(c -> npcs.put(c, n));
 	}
 
 	/** Finds what was already there when the plugin was turned on. */

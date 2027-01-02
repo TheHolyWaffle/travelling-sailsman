@@ -2,14 +2,19 @@ package com.travellingsailsman;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.runelite.api.coords.WorldPoint;
 import org.junit.Test;
@@ -60,7 +65,7 @@ public class RoutePlannerTest
 		while (!left.isEmpty())
 		{
 			WorldPoint from = at;
-			Chart c = left.stream().min(java.util.Comparator.comparingInt(x -> x.getBoat().distanceTo2D(from))).get();
+			Chart c = left.stream().min(Comparator.comparingInt(x -> x.getBoat().distanceTo2D(from))).get();
 			left.remove(c);
 			stops.stream().filter(s -> s.getChart() == c).forEach(out::add);
 			at = out.get(out.size() - 1).getEnd();
@@ -77,7 +82,7 @@ public class RoutePlannerTest
 			switch (s.getKind())
 			{
 				case COLLECT:
-					assertEquals(null, station);
+					assertNull(station);
 					station = s.getChart();
 					step = 1;
 					break;
@@ -117,9 +122,9 @@ public class RoutePlannerTest
 	public void continuesFromTheDrinksPort()
 	{
 		Chart martini = TestWorld.DATA.getCharts().get(Drink.KGP_MARTINI.getChart());
-		Stop s = Stop.of(martini, Stop.Stage.NONE, player).get(0);
+		Stop s = TestWorld.stop(martini);
 		assertTrue(s.isJump());
-		Chart near = TestWorld.DATA.getCharts().stream().min(java.util.Comparator.comparingInt(c -> c.getBoat().distanceTo2D(s.getEnd()))).get();
+		Chart near = TestWorld.DATA.getCharts().stream().min(Comparator.comparingInt(c -> c.getBoat().distanceTo2D(s.getEnd()))).get();
 		List<Stop> two = new ArrayList<>(List.of(s));
 		two.addAll(Stop.of(near, Stop.Stage.NONE, player));
 		Route r = PLANNER.build(martini.getBoat(), two, 0);
@@ -133,9 +138,9 @@ public class RoutePlannerTest
 	{
 		Chart village = TestWorld.DATA.getCharts().get(81);
 		Chart tree = TestWorld.DATA.getCharts().get(99);
-		List<Stop> stops = List.of(Stop.of(tree, Stop.Stage.NONE, player).get(0), Stop.of(village, Stop.Stage.NONE, player).get(0));
+		List<Stop> stops = List.of(TestWorld.stop(tree), TestWorld.stop(village));
 		List<Stop> order = TestWorld.order(PLANNER, village.getBoat(), stops, player, false);
-		assertEquals(List.of(village, tree), order.stream().map(Stop::getChart).collect(java.util.stream.Collectors.toList()));
+		assertEquals(List.of(village, tree), order.stream().map(Stop::getChart).collect(Collectors.toList()));
 	}
 
 	/** Leaving it for the way back would save a few tiles. */
@@ -208,7 +213,7 @@ public class RoutePlannerTest
 					route = trimmed;
 				}
 			}
-			assertEquals("off course", null, PLANNER.trim(START.dx(-400), PLANNER.build(START, List.of(route.next().getStop()), 0), 0));
+			assertNull("off course", PLANNER.trim(START.dx(-400), PLANNER.build(START, List.of(route.next().getStop()), 0), 0));
 		}
 		System.out.println("line trimmed " + trims + " times, searched again " + searches + " times");
 		// close to the shore there is not always a straight line ahead
@@ -258,14 +263,14 @@ public class RoutePlannerTest
 		return TestWorld.maxed().boat(BoatSize.SKIFF).slot(2).dock(TestWorld.DATA.getDocks().get(1)).spare(raft);
 	}
 
-	private static List<Stop> order(PlayerState p, WorldPoint start, java.util.function.Predicate<Chart> which)
+	private static List<Stop> order(PlayerState p, WorldPoint start, Predicate<Chart> which)
 	{
 		return TestWorld.order(PLANNER, start, TestWorld.stops(p, which), p, false);
 	}
 
 	private static List<Stop> switches(List<Stop> route)
 	{
-		return route.stream().filter(Stop::isSwitch).collect(java.util.stream.Collectors.toList());
+		return route.stream().filter(Stop::isSwitch).collect(Collectors.toList());
 	}
 
 	/** Only the charts that need the raft are between the switches, and it ends up at the same dock. */
@@ -289,7 +294,7 @@ public class RoutePlannerTest
 		}
 		assertEquals(2, small);
 		assertEquals("Piscatoris", switches.get(0).getSwap().getDock().getName());
-		assertEquals(null, switches.get(0).getSwap().getShipwright());
+		assertNull(switches.get(0).getSwap().getShipwright());
 		if (switches.size() > 1)
 		{
 			assertEquals(switches.get(0).getSwap().getDock(), switches.get(1).getSwap().getDock());
@@ -325,7 +330,7 @@ public class RoutePlannerTest
 		assertEquals("nothing left to go back for", 1, switches(route).size());
 		// docked close to the charts there is nothing to gain
 		PlayerState near = skiffAnd(raft(30)).build();
-		assertEquals(null, order(near, START, near::isTooBig).get(0).getSwap().getShipwright());
+		assertNull(order(near, START, near::isTooBig).get(0).getSwap().getShipwright());
 	}
 
 	/** A raft is small enough for Porth Gwenith, but can't have the keel for its water. */
@@ -335,7 +340,7 @@ public class RoutePlannerTest
 		PlayerState sloop = skiffAnd(raft(30)).boat(BoatSize.SLOOP).build();
 		Chart gwenith = TestWorld.DATA.getCharts().get(170);
 		assertEquals(Filter.Reason.BOAT, TestWorld.everything().build().check(gwenith, sloop));
-		assertEquals(null, TestWorld.everything().build().check(TestWorld.DATA.getCharts().get(210), sloop));
+		assertNull(TestWorld.everything().build().check(TestWorld.DATA.getCharts().get(210), sloop));
 	}
 
 	/** Each chart goes to a boat that can do it, and of two rafts the one that is closest. */
@@ -349,7 +354,7 @@ public class RoutePlannerTest
 		{
 			List<Stop> route = order(p, START, c -> p.isTooBig(c) || !alone && c.getId() % 9 == 0);
 			int boat = 2;
-			java.util.Map<Integer, Integer> by = new java.util.HashMap<>();
+			Map<Integer, Integer> by = new HashMap<>();
 			for (Stop s : route)
 			{
 				if (s.isSwitch())
@@ -367,7 +372,7 @@ public class RoutePlannerTest
 					assertEquals(2, boat);
 				}
 			}
-			assertEquals(java.util.Map.of(170, 3, 210, 4, 261, 4), by);
+			assertEquals(Map.of(170, 3, 210, 4, 261, 4), by);
 			assertEquals(route.size(), PLANNER.build(START, route, p).getLegs().size());
 		}
 	}

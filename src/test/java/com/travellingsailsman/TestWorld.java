@@ -39,10 +39,6 @@ class TestWorld
 	/** Carries everything but the crowbar. */
 	static final Guide GUIDE = new Guide(Set.of(ItemID.SAILING_CHARTING_SPYGLASS, ItemID.SAILING_CHARTING_CURRENT_DUCK, ItemID.MEDALLION_OF_THE_DEEP), Set.of());
 
-	static
-	{
-	}
-
 	private static byte[] read(String name)
 	{
 		try (InputStream in = new GZIPInputStream(TestWorld.class.getResourceAsStream(name)))
@@ -125,6 +121,30 @@ class TestWorld
 		List<Stop> out = new ArrayList<>();
 		DATA.getCharts().stream().filter(which).forEach(c -> out.addAll(Stop.of(c, Stop.Stage.NONE, p)));
 		return out;
+	}
+
+	/** The ids of these charts. */
+	static Set<Integer> ids(Predicate<Chart> which)
+	{
+		return DATA.getCharts().stream().filter(which).map(Chart::getId).collect(Collectors.toSet());
+	}
+
+	/** Every group of charts except these, to leave out. */
+	static Set<String> allBut(String... groups)
+	{
+		return DATA.getCharts().stream().map(Chart::getGroup).filter(g -> !List.of(groups).contains(g)).collect(Collectors.toSet());
+	}
+
+	/** What the panel shows for the charts that exist. */
+	static Overview overview(Overview.Status status, PlayerState p, Filter f, Route route, String boarding)
+	{
+		return Overview.of(status, p, f, DATA, route, 2.5, false, null, boarding, GUIDE, true);
+	}
+
+	/** What the panel shows before there is a route. */
+	static Overview overview(PlayerState p, Filter f)
+	{
+		return overview(Overview.Status.READY, p, f, Route.EMPTY, null);
 	}
 
 	/** The first stop for a chart. */

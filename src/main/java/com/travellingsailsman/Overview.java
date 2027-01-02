@@ -21,11 +21,9 @@ class Overview
 
 	Status status;
 	PlayerState player;
-	/** Region group to number of charts done. */
-	Map<String, Integer> done;
 	/** Charts that would be in a new route. */
 	int ready;
-	/** Charts that are picked but not in the route, by why. */
+	/** The other charts, by why not. */
 	Map<Filter.Reason, List<Chart>> leftOut;
 	Route route;
 	int xp;
@@ -45,7 +43,6 @@ class Overview
 
 	static Overview of(Status status, PlayerState player, Filter filter, ChartData data, Route route, double speed, boolean outdated, String message, String boarding, Guide guide, boolean showAnswers)
 	{
-		Map<String, Integer> done = new HashMap<>();
 		Map<Filter.Reason, List<Chart>> leftOut = new EnumMap<>(Filter.Reason.class);
 		Map<String, String> lockedRegions = new HashMap<>();
 		Map<ChartType, String> lockedTypes = new EnumMap<>(ChartType.class);
@@ -53,37 +50,19 @@ class Overview
 		int ready = 0;
 		if (player != null)
 		{
-			data.getRegions().values().forEach(seas -> seas.forEach((sea, charts) ->
+			// only keeps what is locked, because there is no reason for the rest
+			data.getRegions().values().forEach(seas -> seas.forEach((sea, charts) -> lockedRegions.computeIfAbsent(sea, s -> filter.locked(charts, player))));
+			for (ChartType type : ChartType.values())
 			{
-				String why = filter.locked(charts, player);
-				if (why != null)
-				{
-					lockedRegions.put(sea, why);
-				}
-			}));
-			for (ChartType t : ChartType.values())
-			{
-				String why = filter.locked(data.getCharts().stream().filter(c -> c.getType() == t).collect(Collectors.toList()), player);
-				if (why != null)
-				{
-					lockedTypes.put(t, why);
-				}
+				lockedTypes.computeIfAbsent(type, t -> filter.locked(data.getCharts().stream().filter(c -> c.getType() == t).collect(Collectors.toList()), player));
 			}
 			for (Chart c : data.getCharts())
 			{
-				String lock = filter.locked(List.of(c), player);
-				if (lock != null)
-				{
-					lockedCharts.put(c.getId(), lock);
-				}
+				lockedCharts.computeIfAbsent(c.getId(), id -> filter.locked(List.of(c), player));
 				Filter.Reason r = filter.check(c, player);
 				if (r == null)
 				{
 					ready++;
-				}
-				else if (r == Filter.Reason.DONE)
-				{
-					done.merge(c.getGroup(), 1, Integer::sum);
 				}
 				else
 				{
@@ -91,7 +70,7 @@ class Overview
 				}
 			}
 		}
-		return new Overview(status, player, done, ready, leftOut, route, player == null ? 0 : xp(route, player, data), speed, outdated, message, boarding, lockedRegions, lockedTypes, lockedCharts, guide, showAnswers);
+		return new Overview(status, player, ready, leftOut, route, player == null ? 0 : xp(route, player, data), speed, outdated, message, boarding, lockedRegions, lockedTypes, lockedCharts, guide, showAnswers);
 	}
 
 	/** XP for the charts on the route, plus every completion bonus the route finishes. */

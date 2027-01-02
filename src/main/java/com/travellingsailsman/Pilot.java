@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
+import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
@@ -20,6 +21,7 @@ import net.runelite.api.coords.WorldPoint;
  * 16 headings at a time, turning one heading further each tick while it sails on, and with room for all of the boat. Of all
  * the ways that are left it takes the shortest that isn't fiddly: few turns, and not along the shore.
  */
+@RequiredArgsConstructor
 class Pilot
 {
 	/** How far to stay within the leg the planner drew, in tiles, and when there is no room for the boat there. */
@@ -120,13 +122,6 @@ class Pilot
 	private final Water water;
 	private final SeaMap map;
 	private final ChartData data;
-
-	Pilot(Water water, SeaMap map, ChartData data)
-	{
-		this.water = water;
-		this.map = map;
-		this.data = data;
-	}
 
 	/**
 	 * Gives the next few legs a course. Each goes on where the one before it ended.

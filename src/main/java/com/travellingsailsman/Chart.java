@@ -37,6 +37,8 @@ class Chart
 	/** Size of the object in tiles, the way it is turned. */
 	int width;
 	int height;
+	/** Null when there is nothing to know about it. */
+	Drink drink;
 	/** Where the drink sends the boat, otherwise null. */
 	Dock port;
 	/** In words, to follow "crate", "mermaid" and so on. */
@@ -69,9 +71,10 @@ class Chart
 		return location.getY() > 5000;
 	}
 
-	Drink getDrink()
+	/** @param unsafe bit set of the hazards a boat can't handle */
+	boolean isSafe(int unsafe)
 	{
-		return Drink.of(id);
+		return hazard == null || (unsafe & hazard.bit()) == 0;
 	}
 
 	boolean onFoot()

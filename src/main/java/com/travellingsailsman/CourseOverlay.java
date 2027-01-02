@@ -4,12 +4,12 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.Stroke;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.util.List;
 import javax.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.Client;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
@@ -17,10 +17,11 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.util.ColorUtil;
 
 /** Draws the line to sail in the game view, from the bow of the boat on past the next stops. */
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 class CourseOverlay extends Overlay
 {
-	private static final Stroke CASING = new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-	private static final Stroke LINE = new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+	private static final Stroke CASING = Lines.round(5);
+	private static final Stroke LINE = Lines.round(2.5f);
 	private static final Stroke TRACER = new BasicStroke(4.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND);
 	/** The line under a tracer is this much fainter. */
 	private static final double DIM = 0.4;
@@ -39,13 +40,7 @@ class CourseOverlay extends Overlay
 	private final TravellingSailsmanConfig config;
 	private final SeaLayer layer;
 
-	@Inject
-	CourseOverlay(Client client, TravellingSailsmanPlugin plugin, TravellingSailsmanConfig config, SeaLayer layer)
 	{
-		this.client = client;
-		this.plugin = plugin;
-		this.config = config;
-		this.layer = layer;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
 		setPriority(PRIORITY_LOW);
@@ -66,8 +61,7 @@ class CourseOverlay extends Overlay
 			return null;
 		}
 		Graphics2D g = behind ? layer.start() : screen;
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+		Lines.smooth(g);
 		// counted from the end of the first leg, which stays where it is while the boat sails on
 		double start = legs.stream().skip(1).mapToDouble(l -> l.getCourse().length()).sum();
 		// what comes first is drawn last, so it is on top
@@ -94,12 +88,7 @@ class CourseOverlay extends Overlay
 	private void draw(Graphics2D g, Course course, Path2D line, double from, double start, Color color)
 	{
 		boolean tracer = config.courseStyle() == TravellingSailsmanConfig.CourseStyle.TRACER;
-		g.setColor(ColorUtil.colorWithAlpha(Color.BLACK, color.getAlpha() * (tracer ? 60 : 120) / 255));
-		g.setStroke(CASING);
-		g.draw(line);
-		g.setColor(tracer ? ColorUtil.colorWithAlpha(color, (int) (color.getAlpha() * DIM)) : color);
-		g.setStroke(LINE);
-		g.draw(line);
+		Lines.draw(g, line, CASING, color.getAlpha() * (tracer ? 60 : 120) / 255, LINE, tracer ? ColorUtil.colorWithAlpha(color, (int) (color.getAlpha() * DIM)) : color);
 		if (!tracer)
 		{
 			return;

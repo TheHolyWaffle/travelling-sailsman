@@ -56,6 +56,17 @@ class Route
 		return legs.isEmpty() ? null : legs.get(0);
 	}
 
+	/** Null when there is none. */
+	Stop nextStop()
+	{
+		return legs.isEmpty() ? null : legs.get(0).getStop();
+	}
+
+	Stream<Stop> stops()
+	{
+		return legs.stream().map(Leg::getStop);
+	}
+
 	/** The same route with another first leg. */
 	Route withNext(Leg leg)
 	{
@@ -91,7 +102,7 @@ class Route
 	/** Every chart on the route once, in order. */
 	Stream<Chart> chartList()
 	{
-		return legs.stream().map(Leg::getStop).filter(s -> !s.isSwitch()).map(Stop::getChart).distinct();
+		return stops().filter(s -> !s.isSwitch()).map(Stop::getChart).distinct();
 	}
 
 	long charts()

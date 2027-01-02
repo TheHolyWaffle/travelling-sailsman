@@ -43,6 +43,12 @@ class Stop
 		return kind == Kind.SWITCH;
 	}
 
+	/** Changing to another boat, and not back to the one the route started with. */
+	boolean isOutward()
+	{
+		return isSwitch() && !swap.isBack();
+	}
+
 	String title()
 	{
 		return isSwitch() ? "Switch to your " + swap.name() : chart.getName();
@@ -51,6 +57,12 @@ class Stop
 	String describe()
 	{
 		return isSwitch() ? "At " + swap.getDock().getName() : chart.describe();
+	}
+
+	/** What to know before sampling the drink here, or null. */
+	String warning()
+	{
+		return kind == Kind.CHART && chart.getDrink() != null ? chart.getDrink().getWarning() : null;
 	}
 
 	Color color()

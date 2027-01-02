@@ -1,5 +1,6 @@
 package com.travellingsailsman;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -212,9 +213,9 @@ public class PilotTest
 		assertEquals(0, Hull.heading(0));
 		assertEquals(4, Hull.heading(512));
 		assertEquals(0, Hull.heading(2047));
-		org.junit.Assert.assertArrayEquals(new int[]{0, -8}, Hull.step(0, 2));
-		org.junit.Assert.assertArrayEquals(new int[]{-8, 0}, Hull.step(4, 2));
-		org.junit.Assert.assertArrayEquals(new int[]{6, 6}, Hull.step(10, 2));
+		assertArrayEquals(new int[]{0, -8}, Hull.step(0, 2));
+		assertArrayEquals(new int[]{-8, 0}, Hull.step(4, 2));
+		assertArrayEquals(new int[]{6, 6}, Hull.step(10, 2));
 		// the sloop turns near its stern, so most of it is in front
 		assertEquals(7, Hull.of(BoatSize.SLOOP).front(), 0);
 	}
@@ -229,7 +230,7 @@ public class PilotTest
 		assertEquals("it crosses itself there, but the boat has only just started", 0.5, c.along(0.5, 0), 0.001);
 		Course left = c.after(13);
 		assertEquals(37, left.length(), 0.001);
-		org.junit.Assert.assertArrayEquals(c.point(30), left.point(17), 0.001);
+		assertArrayEquals(c.point(30), left.point(17), 0.001);
 		assertEquals(3, left.end().getHeading());
 		assertEquals("past the end", 0, c.after(60).length(), 0.001);
 	}
