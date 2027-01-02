@@ -237,7 +237,7 @@ class ChartData
 			Chart c = new Chart(id, f[NAME], type, location, point(f[THEN], f[THEN + 1]), boat, level, ocean, group,
 				(second == null ? sea : second).text(SailingSea.COL_NAME), hazard, upgrades.get(hazard),
 				limited ? BoatSize.valueOf(f[BOAT].toUpperCase()) : null, limited && Character.isUpperCase(f[BOAT].charAt(0)),
-				FIRST_FLAG + id, type.isNpc() ? -1 : thing, type.isNpc() ? thing : -1, at.getWidth(), at.getHeight(), port,
+				FIRST_FLAG + id, type.isNpc() ? -1 : thing, type.isNpc() ? thing : -1, at.getWidth(), at.getHeight(), drink, port,
 				type.place(task.text(SailingChartingCore.COL_HINT)), f.length > ANSWER ? f[ANSWER] : "");
 			charts.add(c);
 			byId.put(id, c);

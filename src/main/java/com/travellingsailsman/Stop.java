@@ -59,6 +59,12 @@ class Stop
 		return isSwitch() ? "At " + swap.getDock().getName() : chart.describe();
 	}
 
+	/** What to know before sampling the drink here, or null. */
+	String warning()
+	{
+		return kind == Kind.CHART && chart.getDrink() != null ? chart.getDrink().getWarning() : null;
+	}
+
 	Color color()
 	{
 		return isSwitch() ? Color.LIGHT_GRAY : chart.getType().getColor();

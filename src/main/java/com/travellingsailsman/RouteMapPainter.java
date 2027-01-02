@@ -209,9 +209,9 @@ class RouteMapPainter
 		lines.add(i + 1 + ". " + s.title());
 		lines.add(s.describe());
 		lines.add(step);
-		if (s.getKind() == Stop.Kind.CHART && s.getChart().getDrink() != null)
+		if (s.warning() != null)
 		{
-			lines.add(s.getChart().getDrink().getWarning());
+			lines.add(s.warning());
 		}
 		double tiles = route.getLegs().subList(0, i + 1).stream().mapToDouble(Route.Leg::getTiles).sum();
 		lines.add((s.isSwitch() ? "" : s.getChart().getSea() + ", ") + Overview.time(tiles, speed) + " away");

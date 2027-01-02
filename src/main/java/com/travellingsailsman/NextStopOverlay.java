@@ -72,9 +72,9 @@ class NextStopOverlay extends OverlayPanel
 			{
 				text(missing, WARNING);
 			}
-			if (stop.getKind() == Stop.Kind.CHART && chart.getDrink() != null)
+			if (stop.warning() != null)
 			{
-				text(chart.getDrink().getWarning(), WARNING);
+				text(stop.warning(), WARNING);
 			}
 			if (!stop.isSwitch() && chart.getMaxBoat() != null && plugin.isBoatTooBig(chart))
 			{

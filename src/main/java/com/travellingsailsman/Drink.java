@@ -1,7 +1,6 @@
 package com.travellingsailsman;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.Arrays;
 import lombok.Getter;
 
 /**
@@ -50,16 +49,6 @@ enum Drink
 	DWARVERN_WIZARD(262, "Drains your melee stats to 0"),
 	BLACK_LOBSTER(261, "Drains Cooking and Fishing to 0");
 
-	private static final Map<Integer, Drink> BY_CHART = new HashMap<>();
-
-	static
-	{
-		for (Drink d : values())
-		{
-			BY_CHART.put(d.chart, d);
-		}
-	}
-
 	private final int chart;
 	private final String warning;
 	/** The dock the boat goes to, by the id the game uses; -1 when it stays where it is. */
@@ -85,8 +74,9 @@ enum Drink
 		return port >= 0;
 	}
 
+	/** Null when there is nothing to know about the drink at this chart. */
 	static Drink of(int chart)
 	{
-		return BY_CHART.get(chart);
+		return Arrays.stream(values()).filter(d -> d.chart == chart).findFirst().orElse(null);
 	}
 }

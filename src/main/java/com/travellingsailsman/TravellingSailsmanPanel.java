@@ -724,7 +724,6 @@ class TravellingSailsmanPanel extends PluginPanel
 		JPanel p = new JPanel(new BorderLayout(6, 0));
 		p.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 3, 0, 0, i == 0 ? GOLD : s.color()), BorderFactory.createEmptyBorder(i == 0 ? 4 : 2, 6, i == 0 ? 4 : 2, 6)));
-		Drink drink = s.getKind() == Stop.Kind.CHART ? c.getDrink() : null;
 		String name = i + 1 + ". " + s.title();
 		JLabel image = new JLabel();
 		JLabel label;
@@ -732,14 +731,14 @@ class TravellingSailsmanPanel extends PluginPanel
 		{
 			image.setIcon(icon(s.icon(), image));
 			label = wrapping(STOP_WIDTH);
-			label.setText(html(white(name) + "<br>" + details(leg, drink, o.isShowAnswers())));
+			label.setText(html(white(name) + "<br>" + details(leg, o.isShowAnswers())));
 		}
 		else
 		{
 			// one line; the rest is in the tooltip
 			image.setIcon(smallIcon(s.icon()));
 			label = small(name + part(s));
-			label.setForeground(drink == null ? Color.WHITE : NextStopOverlay.WARNING);
+			label.setForeground(s.warning() == null ? Color.WHITE : NextStopOverlay.WARNING);
 		}
 		p.add(image, BorderLayout.WEST);
 		p.add(label, BorderLayout.CENTER);
@@ -751,13 +750,13 @@ class TravellingSailsmanPanel extends PluginPanel
 			p.add(skip, BorderLayout.EAST);
 		}
 		// the step already has the answer
-		p.setToolTipText(html(details(leg, drink, false) + "<br>" + o.getGuide().step(s, data, o.isShowAnswers())));
+		p.setToolTipText(html(details(leg, false) + "<br>" + o.getGuide().step(s, data, o.isShowAnswers())));
 		p.setAlignmentX(Component.LEFT_ALIGNMENT);
 		return p;
 	}
 
 	/** Where it is, how far, and what to watch out for. */
-	private static String details(Route.Leg leg, Drink drink, boolean showAnswer)
+	private static String details(Route.Leg leg, boolean showAnswer)
 	{
 		Stop s = leg.getStop();
 		Chart c = s.getChart();
@@ -765,7 +764,7 @@ class TravellingSailsmanPanel extends PluginPanel
 		return s.describe()
 			+ (showAnswer && !s.isSwitch() && !c.getAnswer().isEmpty() ? "<br>" + white("Answer: " + c.getAnswer()) : "")
 			+ "<br>" + Math.round(leg.getTiles()) + " tiles" + (step == null ? "" : ", " + step)
-			+ (drink == null ? "" : "<br><span style='color:#ffb347'>" + drink.getWarning() + "</span>");
+			+ (s.warning() == null ? "" : "<br><span style='color:#ffb347'>" + s.warning() + "</span>");
 	}
 
 	/** Tells the stops of a weather chart apart. A duck is only ever one stop in the list. */
