@@ -647,6 +647,8 @@ class RoutePlanner
 		private final int n;
 		private final float[] first;
 		private final float[][] cost;
+		/** The same one after the other, which is faster to look up in. */
+		private final float[] legs;
 		private final boolean jumpsLast;
 		private final boolean carry;
 		private final boolean anyRules;
@@ -672,6 +674,7 @@ class RoutePlanner
 			int[] in = stops.stream().mapToInt(s -> index(s.getTarget())).toArray();
 			first = new float[n];
 			cost = new float[n][n];
+			legs = new float[n * n];
 			to = new float[n][n];
 			last = new float[n];
 			boolean rules = false;
@@ -684,6 +687,7 @@ class RoutePlanner
 				{
 					cost[i][j] = row[in[j]] + walk(stops.get(i), stops.get(j));
 					to[j][i] = cost[i][j];
+					legs[i * n + j] = cost[i][j];
 				}
 				rules |= stops.get(i).isJump() || stops.get(i).getKind() == Stop.Kind.COLLECT || stops.get(i).getKind() == Stop.Kind.READING || stops.get(i).getKind() == Stop.Kind.RETURN;
 			}
@@ -998,7 +1002,7 @@ class RoutePlanner
 			for (int i = Math.max(1, lo), before = order[i - 1]; i <= until; i++)
 			{
 				int now = order[i];
-				c += cost[before][now];
+				c += legs[before * n + now];
 				before = now;
 			}
 			return c;
