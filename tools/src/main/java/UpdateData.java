@@ -148,15 +148,11 @@ public class UpdateData
 				String place = place(at);
 				String ids = "-";
 				Object npc = "-";
-				Mermaid mermaid = null;
+				String answer = "";
 				switch (type)
 				{
 					case "GENERIC":
 						place = places.find(oddities.get(id), null) != null ? NOWHERE : place;
-						break;
-					case "SPYGLASS":
-					case "CURRENT_DUCK":
-					case "WEATHER":
 						break;
 					case "DRINK_CRATE":
 						String drink = flag.substring(CRATE.length());
@@ -164,18 +160,17 @@ public class UpdateData
 							.map(Map.Entry::getValue).sorted().map(String::valueOf).collect(Collectors.joining(","));
 						check(!ids.isEmpty(), "no bottle for " + flag);
 						break;
-					default:
+					case "MERMAID_GUIDE":
 						int[] spot = at;
-						mermaid = mermaids.stream().min(Comparator.comparingDouble(m -> Math.hypot(m.x - spot[0], m.y - spot[1]))).orElseThrow();
+						Mermaid mermaid = mermaids.stream().min(Comparator.comparingDouble(m -> Math.hypot(m.x - spot[0], m.y - spot[1]))).orElseThrow();
 						check(Math.hypot(mermaid.x - at[0], mermaid.y - at[1]) < 30, "no mermaid near " + id);
 						npc = mermaid.npc;
-				}
-				String answer = "";
-				if (mermaid != null)
-				{
-					Matcher m = Pattern.compile("Answer to the riddle:[ ']*(.*?) *\\.?(?:''|<br|$)").matcher(text.replaceAll("\\s+", " "));
-					answer = m.find() ? plain(m.group(1)) : mermaid.answer;
-					answer = answer.substring(0, 1).toUpperCase() + answer.substring(1);
+						Matcher m = Pattern.compile("Answer to the riddle:[ ']*(.*?) *\\.?(?:''|<br|$)").matcher(text.replaceAll("\\s+", " "));
+						answer = m.find() ? plain(m.group(1)) : mermaid.answer;
+						answer = answer.substring(0, 1).toUpperCase() + answer.substring(1);
+						break;
+					default:
+						// the wiki's list has all there is to know about the others
 				}
 				charts.add(row(id, title(flag), oddities.containsKey(id) ? oddities.get(id) : "-", npc, place, then, boatLimit(plain), hazard,
 					WALK.containsKey(id) ? WALK.get(id) : "-", ids, answer));
