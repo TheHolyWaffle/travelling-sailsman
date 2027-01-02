@@ -64,7 +64,8 @@ class PlayerState
 	WorldPoint portAfter(Chart c)
 	{
 		Dock port = c.getPort();
-		boolean unlocked = (!c.getDrink().isNeedsLevel() || level >= port.getLevel()) && (c.getDrink() != Drink.EXILES_WELCOME || finished.contains(Quest.LUNAR_DIPLOMACY));
+		// nobody gets to Lunar Isle without its quest either
+		boolean unlocked = c.getDrink() == Drink.EXILES_WELCOME ? port.isOpen(this) : !c.getDrink().isNeedsLevel() || level >= port.getLevel();
 		return unlocked ? port.getMooring() : PORT_SARIM;
 	}
 }

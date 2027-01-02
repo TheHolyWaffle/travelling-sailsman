@@ -8,7 +8,6 @@ import java.awt.RenderingHints;
 import java.awt.Stroke;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
-import java.util.ArrayList;
 import java.util.List;
 import javax.inject.Inject;
 import net.runelite.api.Client;
@@ -38,55 +37,63 @@ class CourseOverlay extends Overlay
 	private final Client client;
 	private final TravellingSailsmanPlugin plugin;
 	private final TravellingSailsmanConfig config;
+	private final SeaLayer layer;
 
 	@Inject
-	CourseOverlay(Client client, TravellingSailsmanPlugin plugin, TravellingSailsmanConfig config)
+	CourseOverlay(Client client, TravellingSailsmanPlugin plugin, TravellingSailsmanConfig config, SeaLayer layer)
 	{
 		this.client = client;
 		this.plugin = plugin;
 		this.config = config;
+		this.layer = layer;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
 		setPriority(PRIORITY_LOW);
 	}
 
 	@Override
-	public Dimension render(Graphics2D g)
+	public Dimension render(Graphics2D screen)
 	{
-		List<Route.Leg> legs = plugin.getRoute().getLegs();
+		boolean behind = config.courseBehind();
+		if (!behind)
+		{
+			layer.release();
+		}
+		List<Route.Leg> legs = plugin.getRoute().laid(AHEAD);
 		Pilot.Pose boat = plugin.boatAsDrawn();
-		if (!config.showCourse() || boat == null || legs.isEmpty() || legs.get(0).getCourse() == null)
+		if (!config.showCourse() || boat == null || legs.isEmpty())
 		{
 			return null;
 		}
+		Graphics2D g = behind ? layer.start() : screen;
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 		// counted from the end of the first leg, which stays where it is while the boat sails on
-		List<Double> starts = new ArrayList<>();
-		double start = -legs.get(0).getCourse().length();
-		for (Route.Leg leg : legs)
-		{
-			if (start >= AHEAD || leg.getCourse() == null)
-			{
-				break;
-			}
-			starts.add(start);
-			start += leg.getCourse().length();
-		}
+		double start = legs.stream().skip(1).mapToDouble(l -> l.getCourse().length()).sum();
 		// what comes first is drawn last, so it is on top
-		for (int i = starts.size() - 1; i >= 0; i--)
+		for (int i = legs.size() - 1; i >= 0; i--)
 		{
 			Course course = legs.get(i).getCourse();
-			double from = i > 0 ? 0 : course.along(boat.getX(), boat.getY()) + plugin.getHull().front();
-			draw(g, course, from, starts.get(i), i == 0 ? config.nextColor() : config.routeColor());
+			start -= course.length();
+			double from = i > 0 ? 0 : course.bow(boat, plugin.getHull());
+			Path2D line = piece(course, from, course.length());
+			if (behind)
+			{
+				layer.add(course, from, line);
+			}
+			draw(g, course, line, from, start, i == 0 ? config.nextColor() : config.routeColor());
+		}
+		if (behind)
+		{
+			g.dispose();
+			layer.show(screen);
 		}
 		return null;
 	}
 
-	private void draw(Graphics2D g, Course course, double from, double start, Color color)
+	private void draw(Graphics2D g, Course course, Path2D line, double from, double start, Color color)
 	{
 		boolean tracer = config.courseStyle() == TravellingSailsmanConfig.CourseStyle.TRACER;
-		Path2D line = piece(course, from, course.length());
 		g.setColor(ColorUtil.colorWithAlpha(Color.BLACK, color.getAlpha() * (tracer ? 60 : 120) / 255));
 		g.setStroke(CASING);
 		g.draw(line);
@@ -113,6 +120,12 @@ class CourseOverlay extends Overlay
 				}
 			}
 		}
+	}
+
+	/** Frees the memory it takes to hide parts of the line. */
+	void release()
+	{
+		layer.release();
 	}
 
 	/** In nanoseconds; tests have their own clock. */

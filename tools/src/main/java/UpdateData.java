@@ -142,17 +142,17 @@ public class UpdateData
 					System.out.println("chart " + id + " is at " + Arrays.toString(at) + " in the wiki's list but at " + Arrays.toString(onMap) + " on its map, using the map: " + hint);
 					at = onMap;
 				}
-				String then = w.has("location2") ? row(Arrays.stream(point(w.get("location2").getAsString())).boxed().toArray()) : NOWHERE;
+				String then = w.has("location2") ? place(point(w.get("location2").getAsString())) : NOWHERE;
 				// the listed level is for a guest; an own boat needs an inoculation station
 				String hazard = plain.contains("board another player's boat") && plain.contains("fetid waters") ? "FETID" : "-";
-				String place = row(at[0], at[1]);
+				String place = place(at);
 				String ids = "-";
 				Object npc = "-";
 				Mermaid mermaid = null;
 				switch (type)
 				{
 					case "GENERIC":
-						place = places.all(oddities.get(id)).size() == 1 ? NOWHERE : place;
+						place = places.find(oddities.get(id), null) != null ? NOWHERE : place;
 						break;
 					case "SPYGLASS":
 					case "CURRENT_DUCK":
@@ -224,7 +224,7 @@ public class UpdateData
 	/** Writes the XP for completing a sea. It only depends on the level of the sea, which the game does list. */
 	private static void xp(File out, Collection<GameTables.Row> seas) throws Exception
 	{
-		Map<String, Integer> bonus = new HashMap<>();
+		Map<String, Integer> bonus = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 		Matcher m = Pattern.compile("\\|(?:\\[\\[([^\\]|]+)\\]\\]|Bonus \\[\\[[^|]+\\|(\\w+)\\]\\])\\n\\|\\d+\\n\\|([\\d,]+)").matcher(page("Sea charting/By oceans"));
 		while (m.find())
 		{
@@ -234,7 +234,7 @@ public class UpdateData
 		for (GameTables.Row sea : seas)
 		{
 			String name = sea.text(SailingSea.COL_NAME);
-			Integer xp = bonus.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase(name)).map(Map.Entry::getValue).findFirst().orElse(null);
+			Integer xp = bonus.get(name);
 			if (sea.number(SailingSea.COL_OCEAN) >= 0 && xp == null)
 			{
 				System.out.println("no XP for " + name + ", so it has no charts");
@@ -353,6 +353,11 @@ public class UpdateData
 			}
 		}
 		return all;
+	}
+
+	private static String place(int[] at)
+	{
+		return row(at[0], at[1]);
 	}
 
 	private static int[] point(String s)

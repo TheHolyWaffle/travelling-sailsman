@@ -38,14 +38,14 @@ In the game view, an area around each chart shows from where you can chart it, a
 
 ## A line to sail along
 
-While you sail, the course is drawn in the game view too. It is the same line as on the world map, and it stays where it is for as long as you follow it, past each stop and on to the next.
+While you sail, the course is drawn in the game view and on the minimap too. It is the same line as on the world map, and it stays where it is for as long as you follow it, past each stop and on to the next.
 
 - It has room for your boat. A raft gets through gaps that a sloop has to go around.
 - It only has the turns your boat can make: one step of 22.5° at a time, and wider when you sail faster or catch a gust.
 - It keeps away from the shore, and out of water your boat can't handle.
 - It uses reverse and turns on the spot only to get out of tight places.
 
-Leave the line by more than a few tiles and you get a new one that leads back to it. In the settings you can turn it off, or choose the **Tracer** style: a fainter line with lights running along it in the direction to sail.
+Leave the line by more than a few tiles and you get a new one that leads back to it. In the settings you can turn it off in either place, or choose the **Tracer** style: a fainter line with lights running along it in the direction to sail. **Course behind things** hides the parts of the line that are behind something: boats, creatures, rocks, buildings and land. It works with and without a GPU plugin. It is off at first, because it takes a bit of time for every frame.
 
 With [Shortest Path](https://github.com/Skretzo/shortest-path) installed, planning while ashore immediately shows the way to the dock where your boat is. When a chart is on land, it leads you there once you have docked, and back to your boat afterwards. Both can be turned off in the settings.
 

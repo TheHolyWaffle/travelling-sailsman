@@ -113,7 +113,7 @@ class GameFiles implements AutoCloseable
 	/** Where an object stands when the plugin can't find it by itself, because it isn't on the surface or there are several. */
 	String hint(MapObjects places, int object)
 	{
-		if (places.all(object).size() == 1)
+		if (places.find(object, null) != null)
 		{
 			return UpdateData.NOWHERE;
 		}

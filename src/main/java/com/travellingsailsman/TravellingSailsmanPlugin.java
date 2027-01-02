@@ -121,6 +121,7 @@ public class TravellingSailsmanPlugin extends Plugin
 	@Inject private NextStopOverlay nextStopOverlay;
 	@Inject private DangerOverlay dangerOverlay;
 	@Inject private CourseOverlay courseOverlay;
+	@Inject private MinimapOverlay minimapOverlay;
 	@Inject private ItemOverlay itemOverlay;
 	@Inject private DialogOverlay dialogOverlay;
 
@@ -216,6 +217,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		overlayManager.add(nextStopOverlay);
 		overlayManager.add(dangerOverlay);
 		overlayManager.add(courseOverlay);
+		overlayManager.add(minimapOverlay);
 		overlayManager.add(itemOverlay);
 		overlayManager.add(dialogOverlay);
 		clientThread.invokeLater(() ->
@@ -273,7 +275,6 @@ public class TravellingSailsmanPlugin extends Plugin
 				{
 					Water water = map[0].water();
 					ChartData read = new ChartData(tables, map[0].objects(), water);
-					read.block(water);
 					SeaMap sea = seaMap(water, read);
 					Pilot pilot = new Pilot(water, sea, read);
 					RoutePlanner planner = new RoutePlanner(sea, read);
@@ -314,7 +315,6 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			(c.getObjectId() > 0 ? byObject : byNpc).computeIfAbsent(Math.max(c.getObjectId(), c.getNpcId()), k -> new ArrayList<>()).add(c);
 		}
-		quests.add(Quest.LUNAR_DIPLOMACY);
 		Arrays.stream(ChartType.values()).map(ChartType::getQuest).forEach(quests::add);
 		data.getDocks().values().stream().map(Dock::getQuest).filter(Objects::nonNull).forEach(quests::add);
 		message = null;
@@ -368,6 +368,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		overlayManager.remove(nextStopOverlay);
 		overlayManager.remove(dangerOverlay);
 		overlayManager.remove(courseOverlay);
+		overlayManager.remove(minimapOverlay);
 		overlayManager.remove(itemOverlay);
 		overlayManager.remove(dialogOverlay);
 		guide = Guide.UNKNOWN;
@@ -379,6 +380,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		npcs.clear();
 		clientThread.invoke(() ->
 		{
+			courseOverlay.release();
 			data = ChartData.NONE;
 			byObject.clear();
 			byNpc.clear();
@@ -511,17 +513,17 @@ public class TravellingSailsmanPlugin extends Plugin
 	/** @param warm improve the current route instead of making a new one */
 	private void plan(boolean warm)
 	{
+		RoutePlanner planner = this.planner;
+		if (planner == null)
+		{
+			// the message already says why
+			return;
+		}
 		refreshPlayer();
 		if (player == null)
 		{
 			message = "Log in first";
 			publish();
-			return;
-		}
-		RoutePlanner planner = this.planner;
-		if (planner == null)
-		{
-			// the message already says why
 			return;
 		}
 		Filter filter = filter();
@@ -842,12 +844,13 @@ public class TravellingSailsmanPlugin extends Plugin
 	private void layCourse()
 	{
 		Pilot pilot = this.pilot;
-		if (!config.showCourse() && route.getLegs().stream().anyMatch(l -> l.getCourse() != null))
+		boolean shown = config.showCourse() || config.courseMinimap();
+		if (!shown && route.getLegs().stream().anyMatch(l -> l.getCourse() != null))
 		{
 			// nothing keeps them up to date, and the world map would still show them
 			setRoute(route.withoutCourses());
 		}
-		if (pilot == null || player == null || planning || relaying == generation.get() || laying == generation.get() || route.isEmpty() || !config.showCourse())
+		if (pilot == null || player == null || planning || relaying == generation.get() || laying == generation.get() || route.isEmpty() || !shown)
 		{
 			return;
 		}

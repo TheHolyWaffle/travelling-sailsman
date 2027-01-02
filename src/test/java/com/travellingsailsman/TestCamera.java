@@ -1,18 +1,24 @@
 package com.travellingsailsman;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.List;
 import net.runelite.api.Client;
 import net.runelite.api.IndexedObjectSet;
 import net.runelite.api.NPC;
 import net.runelite.api.Perspective;
+import net.runelite.api.Player;
 import net.runelite.api.Point;
+import net.runelite.api.Scene;
+import net.runelite.api.Tile;
+import net.runelite.api.WorldEntity;
 import net.runelite.api.WorldView;
 import net.runelite.client.ui.overlay.Overlay;
 
@@ -29,7 +35,6 @@ class TestCamera
 	final WorldView top = mock(WorldView.class);
 
 	/** @param x and y of the south-western corner of the loaded area */
-	@SuppressWarnings("unchecked")
 	TestCamera(int x, int y)
 	{
 		int[][][] heights = new int[4][SIZE + 1][SIZE + 1];
@@ -43,9 +48,7 @@ class TestCamera
 		when(top.getSizeY()).thenReturn(SIZE);
 		when(top.getBaseX()).thenReturn(x);
 		when(top.getBaseY()).thenReturn(y);
-		IndexedObjectSet<NPC> none = mock(IndexedObjectSet.class);
-		when(none.iterator()).thenAnswer(i -> Collections.emptyIterator());
-		when(top.npcs()).thenAnswer(i -> none);
+		contains(top, List.of(), List.of());
 		when(client.getTopLevelWorldView()).thenReturn(top);
 		when(client.getExpandedMapLoading()).thenReturn(3);
 		when(client.getWorldView(anyInt())).thenReturn(top);
@@ -69,6 +72,33 @@ class TestCamera
 		return p != null && p.getX() >= 0 && p.getY() >= 0 && p.getX() < WIDTH && p.getY() < WIDTH;
 	}
 
+	static Scene scene(Tile[][][] tiles, int[][][] heights)
+	{
+		Scene scene = mock(Scene.class);
+		when(scene.getExtendedTiles()).thenReturn(tiles);
+		when(scene.getTileHeights()).thenReturn(heights);
+		return scene;
+	}
+
+	static void contains(WorldView view, List<NPC> npcs, List<WorldEntity> boats)
+	{
+		IndexedObjectSet<Player> nobody = set(List.of());
+		IndexedObjectSet<NPC> creatures = set(npcs);
+		IndexedObjectSet<WorldEntity> entities = set(boats);
+		when(view.players()).thenAnswer(i -> nobody);
+		when(view.npcs()).thenAnswer(i -> creatures);
+		when(view.worldEntities()).thenAnswer(i -> entities);
+	}
+
+	@SuppressWarnings("unchecked")
+	static <T> IndexedObjectSet<T> set(List<T> all)
+	{
+		IndexedObjectSet<T> set = mock(IndexedObjectSet.class);
+		when(set.iterator()).thenAnswer(i -> all.iterator());
+		doCallRealMethod().when(set).forEach(any());
+		return set;
+	}
+
 	static BufferedImage draw(Overlay overlay)
 	{
 		BufferedImage image = new BufferedImage(WIDTH, WIDTH, BufferedImage.TYPE_INT_ARGB);
@@ -76,6 +106,11 @@ class TestCamera
 		overlay.render(g);
 		g.dispose();
 		return image;
+	}
+
+	static boolean isEmpty(BufferedImage image)
+	{
+		return Arrays.stream(pixels(image)).allMatch(p -> p == 0);
 	}
 
 	static int[] pixels(BufferedImage image)

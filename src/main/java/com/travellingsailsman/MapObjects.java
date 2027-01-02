@@ -39,7 +39,7 @@ public class MapObjects
 	 * @param near decides which one when there are several, and where it is when it isn't on the map. Can be null
 	 * @return null when that is unknown
 	 */
-	WorldArea find(int object, WorldPoint near)
+	public WorldArea find(int object, WorldPoint near)
 	{
 		List<WorldArea> all = all(object);
 		if (near == null)

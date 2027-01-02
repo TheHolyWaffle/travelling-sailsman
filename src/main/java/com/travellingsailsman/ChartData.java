@@ -7,6 +7,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -88,6 +89,7 @@ class ChartData
 		}
 		Map<Integer, Dock> dockRows = docks(game, objects);
 		charts(game, objects, water, dockRows);
+		block(water);
 		for (String[] f : read("creatures.tsv"))
 		{
 			int keel = Integer.parseInt(f[2]);
@@ -115,9 +117,9 @@ class ChartData
 	{
 		Map<Integer, GameTables.Row> stats = game.table(SailingBoatFacilityStats.ID);
 		int[] columns = GameTables.COLUMNS.get(h.getParts());
-		int sailing = columns[1];
+		int sailing = columns[GameTables.SAILING];
 		List<GameTables.Row> parts = game.table(h.getParts()).values().stream()
-			.filter(p -> Arrays.stream(p.numbers(columns[3])).mapToObj(stats::get).anyMatch(s -> s != null && s.number(h.getResistance()) > 0))
+			.filter(p -> Arrays.stream(p.numbers(columns[GameTables.STATS])).mapToObj(stats::get).anyMatch(s -> s != null && s.number(h.getResistance()) > 0))
 			.sorted(Comparator.comparingInt(p -> p.number(sailing))).collect(Collectors.toList());
 		if (parts.isEmpty())
 		{
@@ -125,10 +127,10 @@ class ChartData
 		}
 		GameTables.Row least = parts.get(0);
 		// "Oak mast and linen sails" is called an oak mast
-		String name = least.text(columns[0]).toLowerCase().split(" and ")[0];
+		String name = least.text(columns[GameTables.NAME]).toLowerCase().split(" and ")[0];
 		boolean better = parts.get(parts.size() - 1).number(sailing) > least.number(sailing);
 		return new Upgrade(("aeiou".indexOf(name.charAt(0)) < 0 ? "a " : "an ") + name + (better ? " or better" : ""),
-			least.number(sailing), least.number(columns[2]), h.getNote());
+			least.number(sailing), least.number(columns[GameTables.CONSTRUCTION]), h.getNote());
 	}
 
 	/** @return the same docks, by the number the game's tables use for them */
@@ -168,21 +170,14 @@ class ChartData
 	// the columns of charts.tsv
 	private static final int ID = 0, NAME = 1, OBJECT = 2, NPC = 3, AT = 4, THEN = 6, BOAT = 8, HAZARD = 9, DOCK = 10, BOTTLES = 11, ANSWER = 12;
 
+	private static final String LEFT_OUT = "Left out chart {} {}, because the game no longer has all of it";
+
 	private void charts(GameTables game, MapObjects objects, Water water, Map<Integer, Dock> dockRows)
 	{
 		Map<Integer, GameTables.Row> seas = game.table(SailingSea.ID);
 		Map<Integer, GameTables.Row> tasks = new TreeMap<>();
 		game.table(SailingChartingCore.ID).values().forEach(t -> tasks.put(t.number(SailingChartingCore.COL_UNIQUE_ID), t));
-		// a group of charts of one type has the level for that type
-		Map<Integer, Integer> levels = new HashMap<>();
-		for (GameTables.Row t : tasks.values())
-		{
-			GameTables.Row sea = seas.get(t.number(SailingChartingCore.COL_SAILING_SEA));
-			if (sea.number(SailingSea.COL_TYPE) == BONUS)
-			{
-				levels.put(t.number(SailingChartingCore.COL_CHARTING_TYPE), sea.number(SailingSea.COL_REQUIRED_LEVEL));
-			}
-		}
+		Map<Integer, Integer> levels = levels(tasks.values(), seas);
 		seas.values().stream().filter(s -> s.number(SailingSea.COL_OCEAN) < 0)
 			.sorted(Comparator.<GameTables.Row>comparingInt(s -> s.number(SailingSea.COL_REQUIRED_LEVEL)).thenComparingInt(s -> s.number(SailingSea.COL_UNIQUE_ID)))
 			.forEach(s -> regions.put(s.text(SailingSea.COL_NAME), new TreeMap<>()));
@@ -194,20 +189,25 @@ class ChartData
 			int id = Integer.parseInt(f[ID]);
 			GameTables.Row task = tasks.remove(id);
 			ChartType type = task == null ? null : ChartType.of(task.number(SailingChartingCore.COL_CHARTING_TYPE));
-			int thing = type == null ? -1 : type.getMarker() > 0 ? type.getMarker() : number(f[type.isNpc() ? NPC : OBJECT]);
+			if (type == null)
+			{
+				log.warn(LEFT_OUT, id, f[NAME]);
+				continue;
+			}
+			int thing = type.getMarker() > 0 ? type.getMarker() : number(f[type.isNpc() ? NPC : OBJECT]);
 			WorldPoint near = point(f[AT], f[AT + 1]);
 			WorldArea at = type == ChartType.GENERIC ? objects.find(thing, near) : near == null ? null : objects.at(thing, near);
-			Dock dock = task == null ? null : dockRows.get(task.number(SailingChartingCore.COL_REQUIRED_DOCK));
+			Dock dock = dockRows.get(task.number(SailingChartingCore.COL_REQUIRED_DOCK));
 			if (!f[DOCK].equals("-"))
 			{
 				dock = docks.get(Integer.valueOf(f[DOCK]));
 			}
 			Drink drink = Drink.of(id);
 			Dock port = drink == null ? null : docks.get(drink.getPort());
-			if (thing < 0 || at == null || dock == null && (!f[DOCK].equals("-") || task.number(SailingChartingCore.COL_REQUIRED_DOCK) >= 0)
+			if (at == null || dock == null && (!f[DOCK].equals("-") || task.number(SailingChartingCore.COL_REQUIRED_DOCK) >= 0)
 				|| port == null && drink != null && drink.movesBoat())
 			{
-				log.warn("Left out chart {} {}, because the game no longer has all of it", id, f[NAME]);
+				log.warn(LEFT_OUT, id, f[NAME]);
 				continue;
 			}
 			WorldPoint location = new WorldPoint(at.getX(), at.getY(), 0);
@@ -226,18 +226,15 @@ class ChartData
 
 			GameTables.Row listed = game.table(SailingSeaHazard.ID).get(task.number(SailingChartingCore.COL_HAZARD));
 			Hazard around = hazardAround(water, boat);
-			Hazard hazard = listed == null ? null : Hazard.of(listed.text(SailingSeaHazard.COL_NAME));
-			if (hazard != null && hazard == around)
+			Hazard known = listed == null ? null : Hazard.of(listed.text(SailingSeaHazard.COL_NAME));
+			if (known != null && known == around)
 			{
-				confirmed.add(hazard);
+				confirmed.add(known);
 			}
-			if (!f[HAZARD].equals("-"))
-			{
-				hazard = Hazard.valueOf(f[HAZARD]);
-			}
-			int level = Math.max(levels.getOrDefault(type.getCode(), 1), Math.max(hazard == null ? 1 : upgrades.get(hazard).getSailing(), dock == null ? 1 : dock.getLevel()));
+			Hazard needed = f[HAZARD].equals("-") ? known : Hazard.valueOf(f[HAZARD]);
+			int level = Math.max(levels.getOrDefault(type.getCode(), 1), Math.max(needed == null ? 1 : upgrades.get(needed).getSailing(), dock == null ? 1 : dock.getLevel()));
 			// the game doesn't always say so
-			hazard = hazard == null ? around : hazard;
+			Hazard hazard = needed == null ? around : needed;
 
 			boolean limited = !f[BOAT].equals("-");
 			Chart c = new Chart(id, f[NAME], type, location, point(f[THEN], f[THEN + 1]), boat, level, ocean, group,
@@ -264,6 +261,21 @@ class ChartData
 			// then we'd send boats into it
 			throw new IllegalStateException("can only recognize the water of " + confirmed);
 		}
+	}
+
+	/** The level for each type of chart: that of the group of charts of that type. */
+	private static Map<Integer, Integer> levels(Collection<GameTables.Row> tasks, Map<Integer, GameTables.Row> seas)
+	{
+		Map<Integer, Integer> levels = new HashMap<>();
+		for (GameTables.Row t : tasks)
+		{
+			GameTables.Row sea = seas.get(t.number(SailingChartingCore.COL_SAILING_SEA));
+			if (sea.number(SailingSea.COL_TYPE) == BONUS)
+			{
+				levels.put(t.number(SailingChartingCore.COL_CHARTING_TYPE), sea.number(SailingSea.COL_REQUIRED_LEVEL));
+			}
+		}
+		return levels;
 	}
 
 	/** What is dangerous about the water here; null when there is calm water close enough to chart from. */
@@ -316,7 +328,7 @@ class ChartData
 	}
 
 	/** Puts the charts that stand in the water in the way of boats. Bubbles and ripples are harmless, and the others aren't objects. */
-	void block(Water water)
+	private void block(Water water)
 	{
 		for (Chart c : charts)
 		{

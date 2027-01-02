@@ -53,8 +53,7 @@ public class GameMap
 		this.wanted = wanted;
 		for (int id : wanted)
 		{
-			int size = object(id);
-			found.size(id, size >> 8 & 0xFF, size & 0xFF);
+			found.size(id, width(id, 0), height(id, 0));
 		}
 		for (int id : config.getFileIds(OVERLAYS))
 		{
@@ -175,31 +174,35 @@ public class GameMap
 		}
 	}
 
+	private int width(int id, int turned)
+	{
+		return object(id) >> (turned == 0 ? 8 : 0) & 0xFF;
+	}
+
+	private int height(int id, int turned)
+	{
+		return width(id, 1 - turned);
+	}
+
 	private void place(int id, int shape, int turned, int x, int y)
 	{
 		if (wanted.contains(id))
 		{
-			int size = object(id);
-			int a = size >> 8 & 0xFF;
-			int b = size & 0xFF;
-			found.add(id, x, y, turned == 0 ? a : b, turned == 0 ? b : a);
+			found.add(id, x, y, width(id, turned), height(id, turned));
 		}
 		// not what hangs on a wall, and no roofs
 		if (shape >= 4 && shape <= 8 || shape > 11 && shape != 22)
 		{
 			return;
 		}
-		int object = object(id);
-		int solid = object >> 16;
+		int solid = object(id) >> 16;
 		boolean pool = POOLS.contains(id);
 		if (!pool && (solid == NO || shape == 22 && solid != FLOOR))
 		{
 			return;
 		}
-		int a = object >> 8 & 0xFF;
-		int b = object & 0xFF;
-		int width = shape < 9 ? 1 : turned == 0 ? a : b;
-		int height = shape < 9 ? 1 : turned == 0 ? b : a;
+		int width = shape < 9 ? 1 : width(id, turned);
+		int height = shape < 9 ? 1 : height(id, turned);
 		for (int i = x; i < x + width; i++)
 		{
 			for (int j = y; j < y + height; j++)

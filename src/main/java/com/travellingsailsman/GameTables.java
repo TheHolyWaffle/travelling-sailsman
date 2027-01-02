@@ -19,6 +19,9 @@ import net.runelite.api.gameval.DBTableID.SailingSeaHazard;
 /** A copy of the game's own tables about charts, seas, docks and boat parts, so they can be used on any thread. Also used by the tools. */
 public class GameTables
 {
+	/** Where the columns of boat parts are in {@link #COLUMNS}: each kind of part has its own table, with other numbers for the same columns. */
+	static final int NAME = 0, SAILING = 1, CONSTRUCTION = 2, STATS = 3;
+
 	/** What is copied: the columns of each table. */
 	public static final Map<Integer, int[]> COLUMNS = new LinkedHashMap<>();
 

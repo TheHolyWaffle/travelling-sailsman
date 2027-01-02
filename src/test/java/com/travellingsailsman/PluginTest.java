@@ -89,6 +89,7 @@ public class PluginTest
 	private TravellingSailsmanPlugin plugin;
 	private boolean seenJump;
 	private boolean showCourse;
+	private boolean courseMinimap;
 	/** Where the boat is. */
 	private double x;
 	private double y;
@@ -126,8 +127,7 @@ public class PluginTest
 		when(top.isTopLevel()).thenReturn(true);
 		when(deck.getId()).thenReturn(7);
 		when(boat.getWorldView()).thenReturn(deck);
-		IndexedObjectSet<WorldEntity> boats = mock(IndexedObjectSet.class);
-		when(boats.iterator()).thenAnswer(i -> List.of(boat).iterator());
+		IndexedObjectSet<WorldEntity> boats = TestCamera.set(List.of(boat));
 		doAnswer(i -> boats).when(top).worldEntities();
 		ashore(new WorldPoint(3000, 3300, 0));
 
@@ -146,6 +146,7 @@ public class PluginTest
 		when(config.searchSteps()).thenReturn(TestWorld.STEPS);
 		// takes a while for a whole route, so only for the tests that are about it
 		when(config.showCourse()).thenAnswer(i -> showCourse);
+		when(config.courseMinimap()).thenAnswer(i -> courseMinimap);
 		// put off until the test does it
 		ExecutorService later = mock(ExecutorService.class);
 		doAnswer(i -> background.add(i.getArgument(0))).when(later).execute(any());
@@ -190,6 +191,7 @@ public class PluginTest
 			b.bind(DialogOverlay.class).toInstance(mock(DialogOverlay.class));
 			b.bind(DangerOverlay.class).toInstance(mock(DangerOverlay.class));
 			b.bind(CourseOverlay.class).toInstance(mock(CourseOverlay.class));
+			b.bind(MinimapOverlay.class).toInstance(mock(MinimapOverlay.class));
 			b.bind(ItemOverlay.class).toInstance(mock(ItemOverlay.class));
 			b.bind(NextStopOverlay.class).toInstance(mock(NextStopOverlay.class));
 		}).injectMembers(plugin);
@@ -786,7 +788,6 @@ public class PluginTest
 			plan.addPropertyChangeListener("text", e -> texts.add((String) e.getNewValue()));
 		});
 		plan();
-		SwingUtilities.invokeAndWait(() -> { });
 		return texts;
 	}
 
@@ -1094,6 +1095,12 @@ public class PluginTest
 		plan();
 		assertNotNull(line());
 		showCourse = false;
+		tick();
+		assertTrue(plugin.getRoute().getLegs().stream().allMatch(l -> l.getCourse() == null));
+		courseMinimap = true;
+		tick();
+		assertNotNull("only on the minimap", line());
+		courseMinimap = false;
 		tick();
 		assertTrue(plugin.getRoute().getLegs().stream().allMatch(l -> l.getCourse() == null));
 		showCourse = true;

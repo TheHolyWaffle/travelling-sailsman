@@ -130,9 +130,20 @@ class Overview
 		return everything ? xp + 100_000 : xp;
 	}
 
+	/** How long it takes to sail, in steps of five seconds up to ten minutes: most stops are less than two minutes apart. */
 	static String time(double tiles, double speed)
 	{
-		int minutes = (int) Math.round(tiles / speed * 0.6 / 60);
-		return minutes < 1 ? "<1m" : minutes < 60 ? minutes + "m" : minutes / 60 + "h " + minutes % 60 + "m";
+		double exact = tiles / speed * 0.6;
+		int seconds = (int) Math.round(exact / 5) * 5;
+		if (seconds < 60)
+		{
+			return seconds < 5 ? "<5s" : seconds + "s";
+		}
+		if (seconds < 600)
+		{
+			return seconds / 60 + "m" + (seconds % 60 == 0 ? "" : " " + seconds % 60 + "s");
+		}
+		int minutes = (int) Math.round(exact / 60);
+		return minutes < 60 ? minutes + "m" : minutes / 60 + "h " + minutes % 60 + "m";
 	}
 }

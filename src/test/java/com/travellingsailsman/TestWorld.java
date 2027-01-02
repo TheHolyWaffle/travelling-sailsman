@@ -41,7 +41,6 @@ class TestWorld
 
 	static
 	{
-		DATA.block(WATER);
 	}
 
 	private static byte[] read(String name)

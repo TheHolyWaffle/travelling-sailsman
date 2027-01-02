@@ -70,6 +70,19 @@ class Route
 		return new Route(legs.stream().map(l -> l.withCourse(null)).collect(Collectors.toList()));
 	}
 
+	/** The first legs, as far as there is a line to sail. @param ahead how far past the next stop, in tiles */
+	List<Leg> laid(double ahead)
+	{
+		int count = 0;
+		double start = 0;
+		while (count < legs.size() && start < ahead && legs.get(count).getCourse() != null)
+		{
+			start += count == 0 ? 0 : legs.get(count).getCourse().length();
+			count++;
+		}
+		return legs.subList(0, count);
+	}
+
 	double tiles()
 	{
 		return legs.stream().mapToDouble(Leg::getTiles).sum();
