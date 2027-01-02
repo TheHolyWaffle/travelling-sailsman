@@ -50,29 +50,15 @@ class Overview
 		int ready = 0;
 		if (player != null)
 		{
-			data.getRegions().values().forEach(seas -> seas.forEach((sea, charts) ->
+			// only keeps what is locked, because there is no reason for the rest
+			data.getRegions().values().forEach(seas -> seas.forEach((sea, charts) -> lockedRegions.computeIfAbsent(sea, s -> filter.locked(charts, player))));
+			for (ChartType type : ChartType.values())
 			{
-				String why = filter.locked(charts, player);
-				if (why != null)
-				{
-					lockedRegions.put(sea, why);
-				}
-			}));
-			for (ChartType t : ChartType.values())
-			{
-				String why = filter.locked(data.getCharts().stream().filter(c -> c.getType() == t).collect(Collectors.toList()), player);
-				if (why != null)
-				{
-					lockedTypes.put(t, why);
-				}
+				lockedTypes.computeIfAbsent(type, t -> filter.locked(data.getCharts().stream().filter(c -> c.getType() == t).collect(Collectors.toList()), player));
 			}
 			for (Chart c : data.getCharts())
 			{
-				String lock = filter.locked(List.of(c), player);
-				if (lock != null)
-				{
-					lockedCharts.put(c.getId(), lock);
-				}
+				lockedCharts.computeIfAbsent(c.getId(), id -> filter.locked(List.of(c), player));
 				Filter.Reason r = filter.check(c, player);
 				if (r == null)
 				{
