@@ -576,7 +576,7 @@ class Pilot
 				return;
 			}
 			// a docked boat touches the pier, and may only get away from it
-			boolean stuck = touching(startX, startY, from.getHeading() * 2) > 0;
+			boolean stuck = touching(startX, startY, from.getHeading() * 2, 0) > 0;
 			Heap heap = new Heap();
 			int first = state(start, startX, startY, from.getHeading(), 0);
 			visit(first, 0, -1, startX, startY);
@@ -682,7 +682,7 @@ class Pilot
 			{
 				return true;
 			}
-			int allowed = leaving ? touching(qx, qy, heading * 2) : 0;
+			int allowed = leaving ? touching(qx, qy, heading * 2, Integer.MAX_VALUE) : 0;
 			if (heading != to)
 			{
 				int between = heading * 2 + ((to - heading + Hull.HEADINGS + 1) % Hull.HEADINGS - 1);
@@ -707,7 +707,7 @@ class Pilot
 			int i = tileAt(qx, qy);
 			if (allowed > 0 || i < 0)
 			{
-				return touching(qx, qy, halfHeading) <= allowed;
+				return touching(qx, qy, halfHeading, allowed) <= allowed;
 			}
 			if (room[tile[i]] > reach)
 			{
@@ -717,19 +717,19 @@ class Pilot
 			if (!known.get(key))
 			{
 				known.set(key);
-				free.set(key, touching(qx, qy, halfHeading) == 0);
+				free.set(key, touching(qx, qy, halfHeading, 0) == 0);
 			}
 			return free.get(key);
 		}
 
-		/** How much of the boat is over something that isn't open water. */
-		private int touching(int qx, int qy, int halfHeading)
+		/** How much of the boat is over something that isn't open water. Stops counting when it is more than this. */
+		private int touching(int qx, int qy, int halfHeading, int most)
 		{
 			double x = (qx + restX) / 4;
 			double y = (qy + restY) / 4;
 			double[] points = hull[halfHeading];
 			int touching = 0;
-			for (int i = 0; i < points.length; i += 2)
+			for (int i = 0; i < points.length && touching <= most; i += 2)
 			{
 				touching += water.isOpen((int) Math.floor(x + points[i]), (int) Math.floor(y + points[i + 1])) ? 0 : 1;
 			}
