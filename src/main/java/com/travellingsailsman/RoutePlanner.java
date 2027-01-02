@@ -585,6 +585,31 @@ class RoutePlanner
 		return (long) perStop * stops / (improve ? IMPROVE : 1);
 	}
 
+	/** The same numbers as from a {@link Random}, for one thread: making it safe for more takes longer than the numbers themselves. */
+	private static final class FastRandom extends Random
+	{
+		private long state;
+
+		FastRandom(long seed)
+		{
+			super(seed);
+		}
+
+		/** Also called by the constructor of {@link Random}. */
+		@Override
+		public void setSeed(long seed)
+		{
+			state = (seed ^ 0x5DEECE66DL) & (1L << 48) - 1;
+		}
+
+		@Override
+		protected int next(int bits)
+		{
+			state = state * 0x5DEECE66DL + 0xBL & (1L << 48) - 1;
+			return (int) (state >>> 48 - bits);
+		}
+	}
+
 	/** Keeps track of how far a plan is, in search steps. */
 	@RequiredArgsConstructor
 	private static final class Work
@@ -784,7 +809,7 @@ class RoutePlanner
 
 		private int[] anneal(int[] initial, int[][] near, double hot, long steps, BooleanSupplier cancelled, Work work)
 		{
-			Random random = new Random(n);
+			Random random = new FastRandom(n);
 			int[] current = initial.clone();
 			int[] next = initial.clone();
 			int[] best = initial.clone();
