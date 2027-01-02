@@ -656,6 +656,8 @@ class RoutePlanner
 		private final int[][][] passed;
 		/** The same on the way from the start. */
 		private final int[][] passedFirst;
+		/** The costs the other way around: to each stop, from all others. */
+		private final float[][] to;
 		/** What it counts for now to leave a passed stop for later. */
 		private int passing = PASSING;
 		/** What it costs to end at each stop: less than nothing for a trip with another boat, which then doesn't have to come back. */
@@ -670,6 +672,7 @@ class RoutePlanner
 			int[] in = stops.stream().mapToInt(s -> index(s.getTarget())).toArray();
 			first = new float[n];
 			cost = new float[n][n];
+			to = new float[n][n];
 			last = new float[n];
 			boolean rules = false;
 			for (int i = 0; i < n; i++)
@@ -680,6 +683,7 @@ class RoutePlanner
 				for (int j = 0; j < n; j++)
 				{
 					cost[i][j] = row[in[j]] + walk(stops.get(i), stops.get(j));
+					to[j][i] = cost[i][j];
 				}
 				rules |= stops.get(i).isJump() || stops.get(i).getKind() == Stop.Kind.COLLECT || stops.get(i).getKind() == Stop.Kind.READING || stops.get(i).getKind() == Stop.Kind.RETURN;
 			}
@@ -695,7 +699,19 @@ class RoutePlanner
 		private int[][] passed(float[] from)
 		{
 			int[][] out = new int[n][];
-			Arrays.setAll(out, j -> Arrays.stream(skippable).filter(c -> c != j && from != cost[c] && from[c] + cost[c][j] - from[j] <= PASSING).toArray());
+			int[] found = new int[skippable.length];
+			for (int j = 0; j < n; j++)
+			{
+				int count = 0;
+				for (int c : skippable)
+				{
+					if (c != j && from != cost[c] && from[c] + to[j][c] - from[j] <= PASSING)
+					{
+						found[count++] = c;
+					}
+				}
+				out[j] = Arrays.copyOf(found, count);
+			}
 			return out;
 		}
 
