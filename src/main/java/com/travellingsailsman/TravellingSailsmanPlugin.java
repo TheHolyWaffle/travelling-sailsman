@@ -183,8 +183,9 @@ public class TravellingSailsmanPlugin extends Plugin
 	private Chart station;
 	private Stop.Stage stationStage = Stop.Stage.NONE;
 	private Chart duck;
-	/** Where a duck was released or a station collected before we knew the charts, or null. */
+	/** Where the last duck was released, or null. The charts may not be known yet. */
 	private WorldPoint duckAt;
+	/** Where the player was when we first saw the station they have, or null. */
 	private WorldPoint stationAt;
 	/** The {@link #generation} for which a new line is being looked for, or -1. */
 	private int laying = -1;
@@ -344,14 +345,9 @@ public class TravellingSailsmanPlugin extends Plugin
 			ItemContainer inventory = client.getItemContainer(InventoryID.INV);
 			if (inventory != null)
 			{
-				checkStation(inventory, stationAt == null ? here() : stationAt);
-				stationAt = null;
+				checkStation(inventory);
 			}
-			if (duckAt != null)
-			{
-				duck = nearest(ChartType.CURRENT_DUCK, duckAt);
-				duckAt = null;
-			}
+			duck = nearest(ChartType.CURRENT_DUCK, duckAt);
 			scan();
 		}
 		TravellingSailsmanPanel target = panel;
@@ -1590,28 +1586,26 @@ public class TravellingSailsmanPlugin extends Plugin
 	@Subscribe
 	public void onItemContainerChanged(ItemContainerChanged e)
 	{
-		if (e.getContainerId() != InventoryID.INV)
+		if (e.getContainerId() == InventoryID.INV)
 		{
-			return;
+			checkStation(e.getItemContainer());
 		}
-		if (data == ChartData.NONE)
-		{
-			stationAt = stationStage(e.getItemContainer()) == Stop.Stage.NONE ? null : stationAt == null ? here() : stationAt;
-			return;
-		}
-		checkStation(e.getItemContainer(), here());
 	}
 
-	/**
-	 * Looks at whether the player has a weather station, and remembers which chart it is for.
-	 *
-	 * @param at where they got it if they do
-	 */
-	private void checkStation(ItemContainer inventory, WorldPoint at)
+	/** Looks at whether the player has a weather station, and remembers which chart it is for. */
+	private void checkStation(ItemContainer inventory)
 	{
 		Stop.Stage stage = stationStage(inventory);
+		if (stage == Stop.Stage.NONE)
+		{
+			stationAt = null;
+		}
+		else if (stationAt == null)
+		{
+			stationAt = here();
+		}
 		// one that was remembered can be gone
-		if (stage == stationStage && (station == null || stage != Stop.Stage.NONE))
+		if (data == ChartData.NONE || stage == stationStage && (station == null || stage != Stop.Stage.NONE))
 		{
 			return;
 		}
@@ -1621,7 +1615,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		else if (station == null)
 		{
-			station = nearest(ChartType.WEATHER, at);
+			station = nearest(ChartType.WEATHER, stationAt);
 			Stop next = route.nextStop();
 			if (station == null && next != null && next.getKind() == Stop.Kind.COLLECT)
 			{
@@ -1662,8 +1656,8 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		if ((e.getType() == ChatMessageType.GAMEMESSAGE || e.getType() == ChatMessageType.SPAM) && e.getMessage().contains("You release your current duck"))
 		{
-			duckAt = data == ChartData.NONE ? here() : null;
-			duck = nearest(ChartType.CURRENT_DUCK, here());
+			duckAt = here();
+			duck = nearest(ChartType.CURRENT_DUCK, duckAt);
 			dirty = true;
 		}
 	}

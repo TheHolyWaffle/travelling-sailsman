@@ -170,7 +170,14 @@ public class GameMap
 				int t = at & 0xFFF;
 				if (at >> 12 == (bridge[t] ? 1 : 0))
 				{
-					place(id, remember, pool, how >> 2, how & 1, baseX + t / REGION_SIZE, baseY + t % REGION_SIZE);
+					int x = baseX + t / REGION_SIZE;
+					int y = baseY + t % REGION_SIZE;
+					int turned = how & 1;
+					if (remember)
+					{
+						found.add(id, x, y, width(id, turned), height(id, turned));
+					}
+					place(id, pool, how >> 2, turned, x, y);
 				}
 			}
 		}
@@ -186,12 +193,8 @@ public class GameMap
 		return width(id, 1 - turned);
 	}
 
-	private void place(int id, boolean remember, boolean pool, int shape, int turned, int x, int y)
+	private void place(int id, boolean pool, int shape, int turned, int x, int y)
 	{
-		if (remember)
-		{
-			found.add(id, x, y, width(id, turned), height(id, turned));
-		}
 		// not what hangs on a wall, and no roofs
 		if (shape >= 4 && shape <= 8 || shape > 11 && shape != 22)
 		{

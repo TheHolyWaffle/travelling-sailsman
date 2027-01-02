@@ -596,7 +596,8 @@ class Pilot
 			heap.add(left(start, startX, startY), first);
 			int closest = first;
 			missing = Double.MAX_VALUE;
-			for (int count = 0; !heap.isEmpty(); count++)
+			int count = 0;
+			while (!heap.isEmpty())
 			{
 				int s = heap.poll();
 				Visit here = visits[s / STATES];
@@ -621,7 +622,7 @@ class Pilot
 				{
 					return;
 				}
-				if (count == MANY && !canArrive(range))
+				if (count++ == MANY && !canArrive(range))
 				{
 					return;
 				}
@@ -677,12 +678,12 @@ class Pilot
 		private boolean canArrive(double range)
 		{
 			int furthest = (int) Math.ceil(Arrays.stream(lengths).flatMapToDouble(Arrays::stream).max().getAsDouble()) + 1;
-			// in the middle of a tick a boat can be a bit outside of the tiles a line can go over
-			byte[] near = around(line, wide + furthest);
+			// in the middle of a tick a boat can be a bit outside of the tiles a line can go over; -1 for those too far from it, and for those already looked at
+			byte[] unseen = around(line, wide + furthest);
 			// it may touch something while it gets away from a pier, but never more than at the start
 			int touched = touching(startX, startY, from.getHeading() * 2, Integer.MAX_VALUE);
 			int startTile = tile[tileAt(startX, startY)];
-			near[startTile] = -1;
+			unseen[startTile] = -1;
 			// towards the goal first, to be done soon when there is a way
 			Heap heap = new Heap();
 			heap.add(0, startTile);
@@ -697,11 +698,11 @@ class Pilot
 				{
 					int x = t % w + DX[d];
 					int y = t / w + DY[d];
-					if (x < 0 || y < 0 || x >= w || y >= h || near[y * w + x] < 0)
+					if (x < 0 || y < 0 || x >= w || y >= h || unseen[y * w + x] < 0)
 					{
 						continue;
 					}
-					near[y * w + x] = -1;
+					unseen[y * w + x] = -1;
 					boolean leaving = Math.max(Math.abs(x - startTile % w), Math.abs(y - startTile / w)) <= reach + furthest;
 					if (fitsSomewhere(x, y, leaving ? touched : 0))
 					{

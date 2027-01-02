@@ -240,6 +240,11 @@ public class PluginTest
 		excludedRegions = String.join(",", TestWorld.allBut(seas));
 	}
 
+	private static Chart first(ChartType type)
+	{
+		return TestWorld.DATA.getCharts().stream().filter(c -> c.getType() == type).findFirst().get();
+	}
+
 	private void onlyType(ChartType type)
 	{
 		excludedTypes = Arrays.stream(ChartType.values()).filter(t -> t != type).map(Enum::name).collect(Collectors.joining(","));
@@ -649,7 +654,7 @@ public class PluginTest
 	public void knowsWhatHappenedToTheStationWhileReading()
 	{
 		onlyType(ChartType.WEATHER);
-		Chart weather = TestWorld.DATA.getCharts().stream().filter(c -> c.getType() == ChartType.WEATHER).findFirst().get();
+		Chart weather = first(ChartType.WEATHER);
 		only(weather.getGroup());
 		restartWithoutMap();
 		sailTo(weather.getLocation());
@@ -934,7 +939,7 @@ public class PluginTest
 	{
 		only("Catherby Bay");
 		onlyType(ChartType.WEATHER);
-		Chart weather = TestWorld.DATA.getCharts().stream().filter(c -> c.getType() == ChartType.WEATHER).findFirst().get();
+		Chart weather = first(ChartType.WEATHER);
 		only(weather.getGroup());
 		plan();
 		assertEquals(Stop.Kind.COLLECT, next().getKind());
