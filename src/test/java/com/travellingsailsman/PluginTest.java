@@ -676,6 +676,24 @@ public class PluginTest
 	}
 
 	@Test
+	public void knowsThatTheStationWasSwappedWhileReading()
+	{
+		Chart returned = first(ChartType.WEATHER);
+		Chart collected = TestWorld.DATA.getCharts().stream().filter(c -> c.getType() == ChartType.WEATHER && c.getLocation().distanceTo2D(returned.getLocation()) > 300).findFirst().get();
+		sailTo(returned.getLocation());
+		hold(ItemID.SAILING_CHARTING_WEATHER_STATION_EMPTY);
+		assertEquals(returned.getId() + "", profile.get("station"));
+
+		restartWithoutMap();
+		hold();
+		sailTo(collected.getLocation());
+		hold(ItemID.SAILING_CHARTING_WEATHER_STATION_EMPTY);
+		mapRead = true;
+		tick();
+		assertEquals(collected.getId() + "", profile.get("station"));
+	}
+
+	@Test
 	public void knowsThatADuckWasReleasedWhileReading()
 	{
 		only("Strait of Khazard");

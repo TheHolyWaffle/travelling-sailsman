@@ -1599,6 +1599,11 @@ public class TravellingSailsmanPlugin extends Plugin
 		if (stage == Stop.Stage.NONE)
 		{
 			stationAt = null;
+			if (data == ChartData.NONE)
+			{
+				// or the next one would be taken for it
+				remember(STATION_KEY, null);
+			}
 		}
 		else if (stationAt == null)
 		{
