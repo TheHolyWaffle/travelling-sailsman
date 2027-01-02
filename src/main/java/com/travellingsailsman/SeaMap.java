@@ -26,11 +26,16 @@ class SeaMap
 	private static final double[] CLEARANCE_FACTOR = {3, 1.5, 1, 1};
 	private static final double TOO_NARROW = 60;
 	static final float UNREACHABLE = 1e7f;
+	/** How many tiles a step can go in each direction: two cells, and from one side of a cell to the other. */
+	private static final int FURTHEST = 3 * CELL - 1;
+	private static final int WIDTH = 2 * FURTHEST + 1;
 
 	private final byte[] node;
 	private final byte[] link;
 	/** The keel it takes to not be hurt by the creatures there. */
 	private final byte[] keel;
+	/** Searches usually come in series for the same boat. */
+	private volatile Costs lastCosts;
 
 	SeaMap(Water water, ChartData data)
 	{
@@ -230,6 +235,45 @@ class SeaMap
 		return keel[c] != 0 && (hazards & Hazard.creature(keel[c])) != 0 ? 1 : 0;
 	}
 
+	/** What steps cost for one boat: much faster to look up than to calculate each time. */
+	private final class Costs
+	{
+		private final int hazards;
+		private final int room;
+		/** By clearance or danger where a step ends, and how far it goes. */
+		private final int[] costs = new int[(4 + DANGER_FACTOR.length - 1) * WIDTH * WIDTH];
+		/** Where in there the steps to each node are, for one that starts in the same place of the same cell. */
+		private final short[] into = new short[node.length];
+
+		Costs(int hazards, int room)
+		{
+			this.hazards = hazards;
+			this.room = room;
+			for (int i = 0; i < costs.length; i++)
+			{
+				int kind = i / (WIDTH * WIDTH);
+				double factor = kind > 3 ? DANGER_FACTOR[kind - 3] : kind < room ? TOO_NARROW : CLEARANCE_FACTOR[kind];
+				int dx = i % WIDTH - FURTHEST;
+				int dy = i / WIDTH % WIDTH - FURTHEST;
+				costs[i] = Math.max(1, (int) Math.round(Math.sqrt(dx * dx + dy * dy) * factor * SCALE));
+			}
+			for (int c = 0; c < node.length; c++)
+			{
+				if (node[c] != 0)
+				{
+					int danger = danger(c, hazards);
+					into[c] = (short) (((danger > 0 ? 3 + danger : clearance(c)) * WIDTH + FURTHEST) * WIDTH + FURTHEST + within(c));
+				}
+			}
+		}
+	}
+
+	/** Where the node is in its cell, in the order of the costs. */
+	private int within(int c)
+	{
+		return (node[c] >> 2 & 3) * WIDTH + (node[c] & 3);
+	}
+
 	/** Dijkstra with a bucket queue; stops once every target is settled. */
 	private final class Search
 	{
@@ -238,13 +282,21 @@ class SeaMap
 		private final int[][] buckets = new int[BUCKETS][16];
 		private final int[] sizes = new int[BUCKETS];
 		private final int hazards;
-		private final double[] factor = CLEARANCE_FACTOR.clone();
+		private final int[] costs;
+		private final short[] into;
 		private int pending;
 
 		Search(int from, int hazards, int[] targets, int room)
 		{
 			this.hazards = hazards;
-			Arrays.fill(factor, 0, room, TOO_NARROW);
+			Costs known = lastCosts;
+			if (known == null || known.hazards != hazards || known.room != room)
+			{
+				known = new Costs(hazards, room);
+				lastCosts = known;
+			}
+			costs = known.costs;
+			into = known.into;
 			Arrays.fill(dist, Integer.MAX_VALUE);
 			boolean[] wanted = new boolean[node.length];
 			int left = 0;
@@ -284,6 +336,8 @@ class SeaMap
 		{
 			boolean open = clearance(c) == 3;
 			int danger = danger(c, hazards);
+			// the headings in between can be reached by two ways, which are as long
+			int reached = 0;
 			for (int dir = 0; dir < 8; dir++)
 			{
 				int n = SeaGraph.linked(link, c, dir);
@@ -295,12 +349,19 @@ class SeaMap
 				// in open water also allow the in-between headings, as boats have 16 of them
 				if (open && clearance(n) == 3)
 				{
+					int between = danger(n, hazards);
 					for (int turn = 1; turn < 8; turn += 6)
 					{
 						int then = dir + turn & 7;
-						int m = SeaGraph.linked(link, n, then);
-						if (m >= 0 && dist[m] > d + 1 && clearance(m) == 3 && danger(n, hazards) <= Math.max(danger, danger(m, hazards)))
+						int heading = 1 << (turn == 1 ? dir : then);
+						if ((reached & heading) != 0)
 						{
+							continue;
+						}
+						int m = SeaGraph.linked(link, n, then);
+						if (m >= 0 && dist[m] > d + 1 && clearance(m) == 3 && (between <= danger || between <= danger(m, hazards)))
+						{
+							reached |= heading;
 							relax(c, m, DX[dir] + DX[then], DY[dir] + DY[then], d);
 						}
 					}
@@ -321,12 +382,7 @@ class SeaMap
 			{
 				return;
 			}
-			int danger = danger(n, hazards);
-			int dx = cols * CELL + (node[n] & 3) - (node[c] & 3);
-			int dy = rows * CELL + (node[n] >> 2 & 3) - (node[c] >> 2 & 3);
-			// much faster than Math.hypot
-			double cost = Math.sqrt(dx * dx + dy * dy) * (danger > 0 ? DANGER_FACTOR[danger] : factor[clearance(n)]);
-			int next = d + Math.max(1, (int) Math.round(cost * SCALE));
+			int next = d + costs[into[n] + (rows * WIDTH + cols) * CELL - within(c)];
 			if (next < dist[n])
 			{
 				dist[n] = next;
