@@ -548,6 +548,11 @@ class SeaLayer
 	/** Like {@link #hideTriangle}, for one that is partly behind the camera: only uses the rest. */
 	private void hideCut(int a, int b, int c)
 	{
+		// next to the camera that is most of them
+		if (Double.isNaN(px[a]) && Double.isNaN(px[b]) && Double.isNaN(px[c]))
+		{
+			return;
+		}
 		int[] corners = {a, b, c};
 		int[] shape = new int[4];
 		int count = 0;
