@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.Client;
 import net.runelite.api.GameObject;
 import net.runelite.api.NPC;
@@ -27,6 +28,7 @@ import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 import net.runelite.client.util.ColorUtil;
 
 /** Highlights the charts on the route in the game view, with the area from which each can be charted, and the way off the boat when that comes first. */
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 class ChartSceneOverlay extends Overlay
 {
 	private final Client client;
@@ -35,14 +37,7 @@ class ChartSceneOverlay extends Overlay
 	private final ItemManager items;
 	private final ModelOutlineRenderer outlines;
 
-	@Inject
-	ChartSceneOverlay(Client client, TravellingSailsmanPlugin plugin, TravellingSailsmanConfig config, ItemManager items, ModelOutlineRenderer outlines)
 	{
-		this.client = client;
-		this.plugin = plugin;
-		this.config = config;
-		this.items = items;
-		this.outlines = outlines;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
 	}

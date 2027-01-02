@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.CameraFocusableEntity;
 import net.runelite.api.Client;
 import net.runelite.api.Perspective;
@@ -35,6 +36,7 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.util.ColorUtil;
 
 /** Draws the line to sail on the minimap. */
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 class MinimapOverlay extends Overlay
 {
 	private static final Stroke CASING = new BasicStroke(3.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
@@ -54,13 +56,7 @@ class MinimapOverlay extends Overlay
 	/** The part that can be seen, around its middle, by mask. */
 	private final Map<Integer, Shape> shapes = new HashMap<>();
 
-	@Inject
-	MinimapOverlay(Client client, TravellingSailsmanPlugin plugin, TravellingSailsmanConfig config, SpriteManager sprites)
 	{
-		this.client = client;
-		this.plugin = plugin;
-		this.config = config;
-		this.sprites = sprites;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
 		setPriority(PRIORITY_LOW);

@@ -72,6 +72,7 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.ImageUtil;
 
@@ -211,14 +212,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		BufferedImage icon = ImageUtil.loadImageResource(TravellingSailsmanPlugin.class, "icon.png");
 		button = NavigationButton.builder().tooltip("Travelling Sailsman").icon(icon).priority(8).panel(panel).build();
 		toolbar.addNavigation(button);
-		overlayManager.add(mapOverlay);
-		overlayManager.add(sceneOverlay);
-		overlayManager.add(nextStopOverlay);
-		overlayManager.add(dangerOverlay);
-		overlayManager.add(courseOverlay);
-		overlayManager.add(minimapOverlay);
-		overlayManager.add(itemOverlay);
-		overlayManager.add(dialogOverlay);
+		overlays().forEach(overlayManager::add);
 		clientThread.invokeLater(() ->
 		{
 			if (client.getGameState() == GameState.LOGGED_IN)
@@ -230,6 +224,11 @@ public class TravellingSailsmanPlugin extends Plugin
 		});
 		// after that message, because this can replace it right away
 		readGame(worker);
+	}
+
+	private List<Overlay> overlays()
+	{
+		return List.of(mapOverlay, sceneOverlay, nextStopOverlay, dangerOverlay, courseOverlay, minimapOverlay, itemOverlay, dialogOverlay);
 	}
 
 	/** Where the planning is done; tests do it themselves, so they don't have to wait. */
@@ -368,14 +367,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		generation.incrementAndGet();
 		ExecutorService worker = this.worker;
 		toolbar.removeNavigation(button);
-		overlayManager.remove(mapOverlay);
-		overlayManager.remove(sceneOverlay);
-		overlayManager.remove(nextStopOverlay);
-		overlayManager.remove(dangerOverlay);
-		overlayManager.remove(courseOverlay);
-		overlayManager.remove(minimapOverlay);
-		overlayManager.remove(itemOverlay);
-		overlayManager.remove(dialogOverlay);
+		overlays().forEach(overlayManager::remove);
 		// a game tick may be using all of this right now, or ask for more work until then
 		clientThread.invoke(() ->
 		{

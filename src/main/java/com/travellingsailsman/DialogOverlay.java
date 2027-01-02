@@ -5,6 +5,7 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import javax.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
@@ -13,18 +14,14 @@ import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
 /** Marks the dialogue choice that starts the chart. */
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 class DialogOverlay extends Overlay
 {
 	private final Client client;
 	private final TravellingSailsmanPlugin plugin;
 	private final TravellingSailsmanConfig config;
 
-	@Inject
-	DialogOverlay(Client client, TravellingSailsmanPlugin plugin, TravellingSailsmanConfig config)
 	{
-		this.client = client;
-		this.plugin = plugin;
-		this.config = config;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
 	}

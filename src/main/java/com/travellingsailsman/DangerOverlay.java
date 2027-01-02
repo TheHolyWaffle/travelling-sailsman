@@ -9,6 +9,7 @@ import java.awt.Shape;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import javax.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.Client;
 import net.runelite.api.Model;
 import net.runelite.api.NPC;
@@ -21,6 +22,7 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.util.ColorUtil;
 
 /** Shows the water that routes stay out of, and the sea creatures that attack and can hurt the boat. */
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 class DangerOverlay extends Overlay
 {
 	private static final int FILL_ALPHA = 45;
@@ -29,12 +31,7 @@ class DangerOverlay extends Overlay
 	private final TravellingSailsmanPlugin plugin;
 	private final TravellingSailsmanConfig config;
 
-	@Inject
-	DangerOverlay(Client client, TravellingSailsmanPlugin plugin, TravellingSailsmanConfig config)
 	{
-		this.client = client;
-		this.plugin = plugin;
-		this.config = config;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
 	}

@@ -10,6 +10,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.util.List;
 import javax.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.Client;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
@@ -17,6 +18,7 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.util.ColorUtil;
 
 /** Draws the line to sail in the game view, from the bow of the boat on past the next stops. */
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 class CourseOverlay extends Overlay
 {
 	private static final Stroke CASING = new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
@@ -39,13 +41,7 @@ class CourseOverlay extends Overlay
 	private final TravellingSailsmanConfig config;
 	private final SeaLayer layer;
 
-	@Inject
-	CourseOverlay(Client client, TravellingSailsmanPlugin plugin, TravellingSailsmanConfig config, SeaLayer layer)
 	{
-		this.client = client;
-		this.plugin = plugin;
-		this.config = config;
-		this.layer = layer;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
 		setPriority(PRIORITY_LOW);

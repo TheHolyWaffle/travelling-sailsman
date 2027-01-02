@@ -7,6 +7,7 @@ import java.awt.Shape;
 import java.awt.geom.Area;
 import java.awt.geom.Point2D;
 import javax.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.Client;
 import net.runelite.api.Point;
 import net.runelite.api.gameval.InterfaceID;
@@ -19,6 +20,7 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.tooltip.Tooltip;
 import net.runelite.client.ui.overlay.tooltip.TooltipManager;
 
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 class RouteMapOverlay extends Overlay
 {
 	private final Client client;
@@ -27,13 +29,7 @@ class RouteMapOverlay extends Overlay
 	private final TooltipManager tooltips;
 	private final RouteMapPainter painter = new RouteMapPainter();
 
-	@Inject
-	RouteMapOverlay(Client client, TravellingSailsmanPlugin plugin, TravellingSailsmanConfig config, TooltipManager tooltips)
 	{
-		this.client = client;
-		this.plugin = plugin;
-		this.config = config;
-		this.tooltips = tooltips;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.MANUAL);
 		setPriority(PRIORITY_LOW);
