@@ -22,6 +22,7 @@ import net.runelite.api.Perspective;
 import net.runelite.api.Projection;
 import net.runelite.api.Renderable;
 import net.runelite.api.Scene;
+import net.runelite.api.SceneTileModel;
 import net.runelite.api.SceneTilePaint;
 import net.runelite.api.Tile;
 import net.runelite.api.TileObject;
@@ -325,7 +326,7 @@ class SeaLayer
 	private void hideTile(Scene scene, Tile tile, int tileX, int tileY, int offset)
 	{
 		SceneTilePaint paint = tile.getSceneTilePaint();
-		if (paint != null && paint.getNeColor() != NO_GROUND || tile.getSceneTileModel() != null)
+		if (paint != null && paint.getNeColor() != NO_GROUND)
 		{
 			int[][] heights = scene.getTileHeights()[tile.getRenderLevel()];
 			ensure(4);
@@ -337,6 +338,10 @@ class SeaLayer
 			}
 			hideTriangle(0, 1, 2);
 			hideTriangle(3, 2, 1);
+		}
+		if (tile.getSceneTileModel() != null)
+		{
+			hideGround(tile.getSceneTileModel());
 		}
 		WallObject wall = tile.getWallObject();
 		if (wall != null && callbacks.drawObject(scene, wall))
@@ -366,6 +371,29 @@ class SeaLayer
 		if (tile.getBridge() != null)
 		{
 			hideTile(scene, tile.getBridge(), tileX, tileY, offset);
+		}
+	}
+
+	/** A tile that is only partly drawn, or has more than one kind of ground. */
+	private void hideGround(SceneTileModel ground)
+	{
+		int[] cornerX = ground.getVertexX();
+		int[] cornerY = ground.getVertexZ();
+		int[] heights = ground.getVertexY();
+		ensure(cornerX.length);
+		for (int i = 0; i < cornerX.length; i++)
+		{
+			place(i, cornerX[i], cornerY[i], heights[i]);
+		}
+		int[] a = ground.getFaceX();
+		int[] b = ground.getFaceY();
+		int[] c = ground.getFaceZ();
+		for (int i = 0; i < a.length; i++)
+		{
+			if (ground.getTriangleColorA()[i] != NO_GROUND)
+			{
+				hideTriangle(a[i], b[i], c[i]);
+			}
 		}
 	}
 

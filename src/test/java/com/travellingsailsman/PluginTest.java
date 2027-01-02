@@ -301,6 +301,14 @@ public class PluginTest
 		plugin.onVarbitChanged(e);
 	}
 
+	private void releaseDuck()
+	{
+		ChatMessage m = new ChatMessage();
+		m.setType(ChatMessageType.GAMEMESSAGE);
+		m.setMessage("You release your current duck into the water.");
+		plugin.onChatMessage(m);
+	}
+
 	private void hold(int... ids)
 	{
 		inventory.clear();
@@ -432,10 +440,7 @@ public class PluginTest
 				hold(ItemID.SAILING_CHARTING_WEATHER_STATION_FULL);
 				break;
 			case DUCK:
-				ChatMessage m = new ChatMessage();
-				m.setType(ChatMessageType.GAMEMESSAGE);
-				m.setMessage("You release your current duck into the water.");
-				plugin.onChatMessage(m);
+				releaseDuck();
 				break;
 			default:
 				if (s.getKind() == Stop.Kind.RETURN)
@@ -631,13 +636,60 @@ public class PluginTest
 		assertTrue(plugin.getRoute().isEmpty());
 	}
 
-	@Test
-	public void saysWhenTheMapIsNotThereYet()
+	/** Starts the plugin, but it can't read the map yet. */
+	private void restartWithoutMap()
 	{
 		stop();
 		mapRead = false;
 		plugin.startUp();
 		tick();
+	}
+
+	@Test
+	public void knowsWhatHappenedToTheStationWhileReading()
+	{
+		onlyType(ChartType.WEATHER);
+		Chart weather = TestWorld.DATA.getCharts().stream().filter(c -> c.getType() == ChartType.WEATHER).findFirst().get();
+		only(weather.getGroup());
+		restartWithoutMap();
+		sailTo(weather.getLocation());
+		hold(ItemID.SAILING_CHARTING_WEATHER_STATION_EMPTY);
+		mapRead = true;
+		tick();
+		plan();
+		assertEquals(Stop.Kind.READING, next().getKind());
+		assertEquals(weather.getId() + "", profile.get("station"));
+
+		restartWithoutMap();
+		hold();
+		mapRead = true;
+		tick();
+		assertFalse(profile.containsKey("station"));
+		plan();
+		assertEquals(Stop.Kind.COLLECT, next().getKind());
+	}
+
+	@Test
+	public void knowsThatADuckWasReleasedWhileReading()
+	{
+		only("Strait of Khazard");
+		onlyType(ChartType.CURRENT_DUCK);
+		plan();
+		Chart duck = next().getChart();
+		restartWithoutMap();
+		sailTo(duck.getLocation());
+		releaseDuck();
+		mapRead = true;
+		tick();
+		plan();
+		assertEquals(Stop.Kind.DUCK_END, next().getKind());
+		assertEquals(duck, next().getChart());
+	}
+
+	@Test
+	public void saysWhenTheMapIsNotThereYet()
+	{
+		restartWithoutMap();
 		plugin.actions().plan();
 		finish();
 		assertTrue(plugin.getMessage(), plugin.getMessage().startsWith("Reading"));

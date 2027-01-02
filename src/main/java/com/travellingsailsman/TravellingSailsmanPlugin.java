@@ -183,6 +183,8 @@ public class TravellingSailsmanPlugin extends Plugin
 	private Chart station;
 	private Stop.Stage stationStage = Stop.Stage.NONE;
 	private Chart duck;
+	/** A duck was released before we knew the charts. */
+	private boolean duckReleased;
 	/** The {@link #generation} for which a new line is being looked for, or -1. */
 	private int laying = -1;
 	/** What the line was drawn for, and the same for when the boat isn't boosted. */
@@ -329,6 +331,17 @@ public class TravellingSailsmanPlugin extends Plugin
 		if (client.getGameState() == GameState.LOGGED_IN)
 		{
 			restoreStation();
+			// either may have changed in the meantime
+			ItemContainer inventory = client.getItemContainer(InventoryID.INV);
+			if (inventory != null)
+			{
+				checkStation(inventory);
+			}
+			if (duckReleased)
+			{
+				duck = nearest(ChartType.CURRENT_DUCK);
+				duckReleased = false;
+			}
 			scan();
 		}
 		TravellingSailsmanPanel target = panel;
@@ -414,6 +427,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		station = null;
 		stationStage = Stop.Stage.NONE;
 		duck = null;
+		duckReleased = false;
 		goals.clear();
 	}
 
@@ -1569,8 +1583,15 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			return;
 		}
-		Stop.Stage stage = stationStage(e.getItemContainer());
-		if (stage == stationStage)
+		checkStation(e.getItemContainer());
+	}
+
+	/** Looks at whether the player has a weather station, and remembers which chart it is for. */
+	private void checkStation(ItemContainer inventory)
+	{
+		Stop.Stage stage = stationStage(inventory);
+		// one that was remembered can be gone
+		if (stage == stationStage && (station == null || stage != Stop.Stage.NONE))
 		{
 			return;
 		}
@@ -1622,6 +1643,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		if ((e.getType() == ChatMessageType.GAMEMESSAGE || e.getType() == ChatMessageType.SPAM) && e.getMessage().contains("You release your current duck"))
 		{
 			duck = nearest(ChartType.CURRENT_DUCK);
+			duckReleased = data == ChartData.NONE;
 			dirty = true;
 		}
 	}

@@ -25,6 +25,7 @@ import net.runelite.api.NPC;
 import net.runelite.api.Projection;
 import net.runelite.api.Renderable;
 import net.runelite.api.Scene;
+import net.runelite.api.SceneTileModel;
 import net.runelite.api.SceneTilePaint;
 import net.runelite.api.Tile;
 import net.runelite.api.WorldEntity;
@@ -217,6 +218,29 @@ public class SeaLayerTest
 		assertEquals("----- --------------", line());
 		when(grass.getNeColor()).thenReturn(12345678);
 		assertEquals("not drawn", "--------------------", line());
+	}
+
+	@Test
+	public void showsTheLineWhereATileIsNotDrawn()
+	{
+		// two triangles: the first is east of the diagonal, which crosses the line between the two tiles
+		SceneTileModel ground = mock(SceneTileModel.class);
+		when(ground.getVertexX()).thenReturn(new int[]{45 * 128, 47 * 128, 47 * 128, 45 * 128});
+		when(ground.getVertexZ()).thenReturn(new int[]{49 * 128, 49 * 128, 52 * 128, 52 * 128});
+		when(ground.getVertexY()).thenReturn(new int[]{SEA - 20, SEA - 20, SEA - 20, SEA - 20});
+		when(ground.getFaceX()).thenReturn(new int[]{0, 0});
+		when(ground.getFaceY()).thenReturn(new int[]{1, 2});
+		when(ground.getFaceZ()).thenReturn(new int[]{2, 3});
+		when(ground.getTriangleColorA()).thenReturn(new int[2]);
+		Tile shore = mock(Tile.class);
+		when(shore.getSceneTileModel()).thenReturn(ground);
+		when(shore.getGameObjects()).thenReturn(new GameObject[0]);
+		tiles[0][45 + AROUND][50 + AROUND] = shore;
+		assertEquals("-----  -------------", line());
+		when(ground.getTriangleColorA()).thenReturn(new int[]{0, 12345678});
+		assertEquals("------ -------------", line());
+		when(ground.getTriangleColorA()).thenReturn(new int[]{12345678, 12345678});
+		assertEquals("--------------------", line());
 	}
 
 	@Test
