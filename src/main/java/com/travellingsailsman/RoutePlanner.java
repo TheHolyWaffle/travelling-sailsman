@@ -978,16 +978,20 @@ class RoutePlanner
 		{
 			double c = (lo == 0 ? first[order[0]] : 0) + (hi == n - 1 ? last[order[hi]] : 0);
 			int until = Math.min(hi + 1, n - 1);
-			for (int i = Math.max(1, lo); i <= until; i++)
+			for (int i = Math.max(1, lo), before = order[i - 1]; i <= until; i++)
 			{
-				c += cost[order[i - 1]][order[i]];
+				int now = order[i];
+				c += cost[before][now];
+				before = now;
 			}
 			if (passing > 0)
 			{
 				c += lo == 0 ? left(passedFirst[order[0]], position, 0) : 0;
-				for (int i = Math.max(1, lo); i <= until; i++)
+				for (int i = Math.max(1, lo), before = order[i - 1]; i <= until; i++)
 				{
-					c += left(passed[order[i - 1]][order[i]], position, i);
+					int now = order[i];
+					c += left(passed[before][now], position, i);
+					before = now;
 				}
 			}
 			return c;
