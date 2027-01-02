@@ -15,6 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
@@ -534,7 +535,7 @@ public class TravellingSailsmanPlugin extends Plugin
 			// keep what is left of the current order, then add whatever step went missing, e.g. after losing a station
 			Set<Chart> charts = route.chartList().filter(c -> filter.check(c, p) == null).collect(Collectors.toCollection(LinkedHashSet::new));
 			Set<Stop> wanted = charts.stream().flatMap(c -> Stop.of(c, stage(c), p).stream()).collect(Collectors.toCollection(LinkedHashSet::new));
-			route.getLegs().stream().map(Route.Leg::getStop).filter(wanted::remove).forEach(stops::add);
+			route.stops().filter(wanted::remove).forEach(stops::add);
 			boolean complete = wanted.isEmpty();
 			if (!complete)
 			{
@@ -600,7 +601,7 @@ public class TravellingSailsmanPlugin extends Plugin
 					}
 					Route.Leg old = route.next();
 					// keep showing the line until there is a new one
-					setRoute(old == null || planned.isEmpty() || !old.getStop().equals(planned.next().getStop()) ? planned : planned.withNext(planned.next().withCourse(old.getCourse())));
+					setRoute(old == null || !old.getStop().equals(planned.nextStop()) ? planned : planned.withNext(planned.next().withCourse(old.getCourse())));
 					laidFor = null;
 					layCourse();
 					// something may have been charted while planning
@@ -672,9 +673,9 @@ public class TravellingSailsmanPlugin extends Plugin
 			Stop s = leg.getStop();
 			if (s.isSwitch())
 			{
-				boolean boarded = !s.getSwap().isBack() && player.getAway() != null && player.getAway().getSlot() == s.getSwap().getBoat().getSlot();
-				boolean needed = s.getSwap().isBack() ? trip : !boarded && hasCharts(leg, skipped);
-				trip = !s.getSwap().isBack() && (needed || boarded);
+				boolean boarded = s.isOutward() && player.getAway() != null && player.getAway().getSlot() == s.getSwap().getBoat().getSlot();
+				boolean needed = s.isOutward() ? !boarded && hasCharts(s, skipped) : trip;
+				trip = s.isOutward() && (needed || boarded);
 				if (needed)
 				{
 					left.add(leg);
@@ -711,7 +712,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		Route rest = new Route(left);
 		// a lost station has to be collected again
-		Set<Stop> have = left.stream().map(Route.Leg::getStop).collect(Collectors.toSet());
+		Set<Stop> have = rest.stops().collect(Collectors.toSet());
 		broken |= rest.chartList().anyMatch(c -> !have.containsAll(Stop.of(c, stage(c), player)));
 		broken |= !hasBoats(rest);
 		if (!changed && !broken)
@@ -731,21 +732,15 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		if (!inOrder)
 		{
-			relay(planner -> planner.build(start(), left.stream().map(Route.Leg::getStop).collect(Collectors.toList()), player));
+			relay(planner -> planner.build(start(), rest.stops().collect(Collectors.toList()), player));
 		}
 		drawnFrom = null;
 	}
 
-	private static boolean isOutward(Stop s)
-	{
-		return s.isSwitch() && !s.getSwap().isBack();
-	}
-
 	/** Whether there is still something to chart on the trip that starts with this change of boats. */
-	private boolean hasCharts(Route.Leg change, Set<Integer> skipped)
+	private boolean hasCharts(Stop change, Set<Integer> skipped)
 	{
-		List<Route.Leg> legs = route.getLegs();
-		return legs.subList(legs.indexOf(change) + 1, legs.size()).stream().map(Route.Leg::getStop).takeWhile(s -> !s.isSwitch())
+		return route.stops().dropWhile(s -> s != change).skip(1).takeWhile(s -> !s.isSwitch())
 			.anyMatch(s -> !player.getCompleted().contains(s.getChart().getId()) && !skipped.contains(s.getChart().getId()));
 	}
 
@@ -759,7 +754,7 @@ public class TravellingSailsmanPlugin extends Plugin
 			if (s.isSwitch())
 			{
 				Boat boat = s.getSwap().getBoat();
-				trip = isOutward(s);
+				trip = s.isOutward();
 				if (trip && player.getSpares().stream().noneMatch(b -> b.getSlot() == boat.getSlot() && b.getPort() == boat.getPort()))
 				{
 					return false;
@@ -827,7 +822,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		if (config.hintArrow())
 		{
-			Stop next = route.next().getStop();
+			Stop next = route.nextStop();
 			WorldPoint target = next.getTarget();
 			WorldPoint spot = !mooredFor(next) ? boardingSpot() : next.isSwitch() ? next.getSwap().getSpot() : target;
 			client.setHintArrow(spot == null ? target : spot);
@@ -879,7 +874,7 @@ public class TravellingSailsmanPlugin extends Plugin
 					return;
 				}
 				laying = -1;
-				if (route.isEmpty() || !route.next().getStop().equals(drawn.get(0).getStop()))
+				if (!drawn.get(0).getStop().equals(route.nextStop()))
 				{
 					// done with that one in the meantime
 					return;
@@ -946,7 +941,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			return null;
 		}
-		Stop next = route.next().getStop();
+		Stop next = route.nextStop();
 		if (mooredFor(next))
 		{
 			return next.isSwitch() ? next.getSwap().getSpot() : next.getChart().getLocation();
@@ -1180,18 +1175,9 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			return;
 		}
-		home = 0;
-		away = 0;
-		for (Route.Leg leg : route.getLegs())
-		{
-			Stop s = leg.getStop();
-			if (isOutward(s) && s.getSwap().getBoat().getSlot() == last)
-			{
-				home = s.getSwap().getFrom();
-				away = last;
-				return;
-			}
-		}
+		Optional<Swap> trip = route.stops().filter(Stop::isOutward).map(Stop::getSwap).filter(s -> s.getBoat().getSlot() == last).findFirst();
+		home = trip.map(Swap::getFrom).orElse(0);
+		away = trip.isPresent() ? last : 0;
 	}
 
 	/** The player is out with another boat, and it still floats. */
@@ -1341,11 +1327,7 @@ public class TravellingSailsmanPlugin extends Plugin
 
 	private String boardingHint()
 	{
-		if (aboard || route.isEmpty())
-		{
-			return null;
-		}
-		if (mooredFor(route.next().getStop()))
+		if (aboard || route.isEmpty() || mooredFor(route.nextStop()))
 		{
 			return null;
 		}
@@ -1454,7 +1436,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			return Set.of();
 		}
-		Stop next = route.next().getStop();
+		Stop next = route.nextStop();
 		// once taken from the crate, a bottle can be drunk anywhere
 		return !next.isSwitch() && (next.getChart().getType() == ChartType.DRINK_CRATE || inReach(next)) ? data.itemsFor(next) : Set.of();
 	}
@@ -1483,7 +1465,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		{
 			return null;
 		}
-		Stop next = route.next().getStop();
+		Stop next = route.nextStop();
 		Dock dock = data.dockFor(next);
 		LocalPoint at = dock == null ? null : LocalPoint.fromWorld(top, dock.getGangplank().getX(), dock.getGangplank().getY());
 		if (at == null)
@@ -1595,7 +1577,7 @@ public class TravellingSailsmanPlugin extends Plugin
 		else if (station == null)
 		{
 			station = nearest(ChartType.WEATHER);
-			Stop next = route.isEmpty() ? null : route.next().getStop();
+			Stop next = route.nextStop();
 			if (station == null && next != null && next.getKind() == Stop.Kind.COLLECT)
 			{
 				station = next.getChart();
@@ -1658,9 +1640,9 @@ public class TravellingSailsmanPlugin extends Plugin
 		WorldEntity boat = boatEntity();
 		objects.forEach((c, o) -> logReach(c, o.sizeX() + "x" + o.sizeY(), o.getLocalLocation(), me, boat, said));
 		npcs.forEach((c, n) -> logReach(c, "npc", n.getLocalLocation(), me, boat, said));
-		if (!route.isEmpty() && route.next().getStop().isSpot())
+		Stop next = route.nextStop();
+		if (next != null && next.isSpot())
 		{
-			Stop next = route.next().getStop();
 			LocalPoint spot = LocalPoint.fromWorld(client.getTopLevelWorldView(), next.getTarget());
 			if (spot != null)
 			{

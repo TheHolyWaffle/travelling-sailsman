@@ -81,7 +81,7 @@ class NextStopOverlay extends OverlayPanel
 				text("Easier with a " + chart.getMaxBoat().toString().toLowerCase(), WARNING);
 			}
 			line("Distance", Math.round(leg.getTiles()) + " tiles");
-			route.getLegs().stream().skip(1).map(Route.Leg::getStop).filter(s -> stop.isSwitch() || s.getChart() != chart).findFirst()
+			route.stops().skip(1).filter(s -> stop.isSwitch() || s.getChart() != chart).findFirst()
 				.ifPresent(s -> line("Then", s.title()));
 		}
 		bar(progress);

@@ -47,7 +47,7 @@ class RouteMapOverlay extends Overlay
 			painter.forget();
 			return null;
 		}
-		net.runelite.api.coords.WorldPoint sample = route.next().getStop().getTarget();
+		net.runelite.api.coords.WorldPoint sample = route.nextStop().getTarget();
 		if (!worldMap.getWorldMapData().surfaceContainsPosition(sample.getX(), sample.getY()))
 		{
 			return null;

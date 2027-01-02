@@ -43,6 +43,12 @@ class Stop
 		return kind == Kind.SWITCH;
 	}
 
+	/** Changing to another boat, and not back to the one the route started with. */
+	boolean isOutward()
+	{
+		return isSwitch() && !swap.isBack();
+	}
+
 	String title()
 	{
 		return isSwitch() ? "Switch to your " + swap.name() : chart.getName();

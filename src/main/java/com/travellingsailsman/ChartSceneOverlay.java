@@ -50,7 +50,7 @@ class ChartSceneOverlay extends Overlay
 		{
 			return null;
 		}
-		Stop next = route.next().getStop();
+		Stop next = route.nextStop();
 		WorldView top = client.getTopLevelWorldView();
 		if (top == null)
 		{
