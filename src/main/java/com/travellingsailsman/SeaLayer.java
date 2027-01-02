@@ -538,9 +538,16 @@ class SeaLayer
 		if (!Double.isNaN(px[a] + px[b] + px[c]))
 		{
 			hideInFront(a, b, c);
-			return;
 		}
-		// some of it is behind the camera: only use the rest
+		else
+		{
+			hideCut(a, b, c);
+		}
+	}
+
+	/** Like {@link #hideTriangle}, for one that is partly behind the camera: only uses the rest. */
+	private void hideCut(int a, int b, int c)
+	{
 		int[] corners = {a, b, c};
 		int[] shape = new int[4];
 		int count = 0;
@@ -585,8 +592,16 @@ class SeaLayer
 		if (z[a] <= sea && z[b] <= sea && z[c] <= sea)
 		{
 			erase(px[a], py[a], px[b], py[b], px[c], py[c]);
-			return;
 		}
+		else
+		{
+			hideTop(a, b, c);
+		}
+	}
+
+	/** Like {@link #hideInFront}, for one that is partly below the sea. */
+	private void hideTop(int a, int b, int c)
+	{
 		int[] corners = {a, b, c};
 		double[] shapeX = new double[4];
 		double[] shapeY = new double[4];
