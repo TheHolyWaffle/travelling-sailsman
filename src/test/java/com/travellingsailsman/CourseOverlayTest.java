@@ -89,6 +89,35 @@ public class CourseOverlayTest
 		}
 	}
 
+	/** The lights cut corners in other places than the line, which are far apart when zoomed in. */
+	@Test
+	public void lightsInBendsAreCompleteBehindThings()
+	{
+		Scene sea = TestCamera.scene(new Tile[4][Constants.EXTENDED_SCENE_SIZE][Constants.EXTENDED_SCENE_SIZE], new int[4][][]);
+		when(camera.top.getScene()).thenReturn(sea);
+		when(camera.client.getScale()).thenReturn(5000);
+		when(config.courseStyle()).thenReturn(TravellingSailsmanConfig.CourseStyle.TRACER);
+		Course bend = new Course(new double[]{X + 40.5, X + 52, X + 52}, new double[]{Y + 52, Y + 52, Y + 62.5}, 8);
+		when(plugin.boatAsDrawn()).thenReturn(new Pilot.Pose(X + 42, Y + 52, 12));
+		Stop stop = TestWorld.stop(TestWorld.DATA.getCharts().get(0));
+		when(plugin.getRoute()).thenReturn(new Route(List.of(new Route.Leg(stop, List.of(), 22, bend))));
+		for (int frame = 0; frame < 50; frame++)
+		{
+			now = frame * 20_000_000L;
+			when(config.courseBehind()).thenReturn(false);
+			int[] plain = TestCamera.pixels(overlay);
+			when(config.courseBehind()).thenReturn(true);
+			int[] behind = TestCamera.pixels(overlay);
+			// turning it off drops the picture, and something could be left in it
+			int[] again = TestCamera.pixels(overlay);
+			for (int i = 0; i < plain.length; i++)
+			{
+				assertEquals("frame " + frame, plain[i] >>> 24, behind[i] >>> 24, 3);
+				assertEquals("left over in frame " + frame, behind[i], again[i]);
+			}
+		}
+	}
+
 	@Test
 	public void drawsNothingWhenThereIsNothingToFollow()
 	{

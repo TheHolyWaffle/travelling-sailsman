@@ -73,9 +73,10 @@ class CourseOverlay extends Overlay
 			Path2D line = piece(course, from, course.length());
 			if (behind)
 			{
-				layer.add(course, from, line);
+				layer.add(course, from);
+				layer.mark(line);
 			}
-			draw(g, course, line, from, start, i == 0 ? config.nextColor() : config.routeColor());
+			draw(g, course, line, from, start, i == 0 ? config.nextColor() : config.routeColor(), behind);
 		}
 		if (behind)
 		{
@@ -85,7 +86,7 @@ class CourseOverlay extends Overlay
 		return null;
 	}
 
-	private void draw(Graphics2D g, Course course, Path2D line, double from, double start, Color color)
+	private void draw(Graphics2D g, Course course, Path2D line, double from, double start, Color color, boolean behind)
 	{
 		boolean tracer = config.courseStyle() == TravellingSailsmanConfig.CourseStyle.TRACER;
 		Lines.draw(g, line, CASING, color.getAlpha() * (tracer ? 60 : 120) / 255, LINE, tracer ? ColorUtil.colorWithAlpha(color, (int) (color.getAlpha() * DIM)) : color);
@@ -105,7 +106,13 @@ class CourseOverlay extends Overlay
 				if (a < b)
 				{
 					g.setColor(ColorUtil.colorWithAlpha(color, (int) (color.getAlpha() * (1 - k / TAIL))));
-					g.draw(piece(course, a, b));
+					Path2D light = piece(course, a, b);
+					if (behind)
+					{
+						// it doesn't cut corners where the line does
+						layer.mark(light);
+					}
+					g.draw(light);
 				}
 			}
 		}

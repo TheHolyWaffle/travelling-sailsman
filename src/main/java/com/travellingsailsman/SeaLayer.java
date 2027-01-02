@@ -105,7 +105,7 @@ class SeaLayer
 		pixels = null;
 	}
 
-	/** What to draw on. Everything has to be announced with {@link #add}, and {@link #show} has to follow. */
+	/** What to draw on. Courses have to be announced with {@link #add} and what is drawn of them with {@link #mark}, and {@link #show} has to follow. */
 	Graphics2D start()
 	{
 		if (image == null || width != client.getViewportWidth() || height != client.getViewportHeight())
@@ -131,8 +131,8 @@ class SeaLayer
 		return g;
 	}
 
-	/** The rest of a course from somewhere along it, which is drawn, and how it looks on the screen. */
-	void add(Course course, double from, Path2D line)
+	/** A line on the screen that is drawn. */
+	void mark(Path2D line)
 	{
 		double[] p = new double[6];
 		double lastX = 0;
@@ -149,6 +149,12 @@ class SeaLayer
 			lastX = nextX;
 			lastY = nextY;
 		}
+	}
+
+	/** The rest of a course from somewhere along it, which is drawn. */
+	void add(Course course, double from)
+	{
+		double[] p = new double[2];
 		WorldView top = client.getTopLevelWorldView();
 		double cameraX = camera.getX() / TILE + AROUND;
 		double cameraY = camera.getY() / TILE + AROUND;

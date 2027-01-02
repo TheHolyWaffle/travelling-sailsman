@@ -123,7 +123,8 @@ public class SeaLayerTest
 		sea.setStroke(new BasicStroke(5));
 		sea.draw(line);
 		sea.dispose();
-		layer.add(course, 0, line);
+		layer.add(course, 0);
+		layer.mark(line);
 		layer.show(g);
 		g.dispose();
 		return screen;
