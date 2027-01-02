@@ -531,24 +531,11 @@ public class TravellingSailsmanPlugin extends Plugin
 		}
 		Filter filter = filter();
 		PlayerState p = player;
-		List<Stop> stops = new ArrayList<>();
-		if (warm)
-		{
-			// keep what is left of the current order, then add whatever step went missing, e.g. after losing a station
-			Set<Chart> charts = route.chartList().filter(c -> filter.check(c, p) == null).collect(Collectors.toCollection(LinkedHashSet::new));
-			Set<Stop> wanted = charts.stream().flatMap(c -> Stop.of(c, stage(c), p).stream()).collect(Collectors.toCollection(LinkedHashSet::new));
-			route.stops().filter(wanted::remove).forEach(stops::add);
-			boolean complete = wanted.isEmpty();
-			if (!complete)
-			{
-				stops.clear();
-				charts.forEach(c -> stops.addAll(Stop.of(c, stage(c), p)));
-			}
-		}
-		else
-		{
-			data.getCharts().stream().filter(c -> filter.check(c, p) == null).forEach(c -> stops.addAll(Stop.of(c, stage(c), p)));
-		}
+		Set<Stop> wanted = (warm ? route.chartList() : data.getCharts().stream()).filter(c -> filter.check(c, p) == null)
+			.flatMap(c -> Stop.of(c, stage(c), p).stream()).collect(Collectors.toCollection(LinkedHashSet::new));
+		List<Stop> current = route.stops().filter(wanted::contains).collect(Collectors.toList());
+		// keep the current order, unless a step went missing, e.g. after losing a station
+		List<Stop> stops = warm && current.size() == wanted.size() ? current : new ArrayList<>(wanted);
 		if (stops.isEmpty())
 		{
 			message = "No charts match your filters";
